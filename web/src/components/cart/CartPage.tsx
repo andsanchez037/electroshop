@@ -33,7 +33,8 @@ export default function CartPage() {
   const reviewed = reconcileCart(lines, catalog.products);
   const blocked = reviewed.some(line => line.issue);
   return <>
-    <h1 className="page-title shop-title" ref={heading} tabIndex={-1}>Tu carrito<span>.</span></h1>
+    <h1 className="page-title shop-title" ref={heading} tabIndex={-1}>Tu carrito</h1>
+    <p className="shop-fine-print">Precios y existencias de referencia.</p>
     {memoryOnly && <p className="notice">El navegador bloquea el guardado. Tu carrito podría perderse al salir de esta página.</p>}
     {repaired && <p className="notice">Omitimos selecciones guardadas que no se pudieron recuperar.</p>}
     <p className="shop-announcement" role="status">{message}</p>
@@ -42,7 +43,7 @@ export default function CartPage() {
       : !lines.length ? <EmptyCart />
       : <>
         <div className="shop-toolbar">
-          <a href="/catalogo" className="text-button">← Seguir comprando</a>
+          <a href="/catalogo" className="text-button">Seguir explorando</a>
           {catalog.status === 'ready' && <a href="#resumen-pedido" className="text-button">Ver resumen</a>}
           <button className="text-button" type="button" ref={clearButton} onClick={() => {
             setConfirmation(cartSignature(lines));

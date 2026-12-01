@@ -25,7 +25,7 @@ export default function ProductForm({ product, categories, busy, onSave, onCance
   const error = (key: keyof ProductFields) => errors[key] ? <p className="field-error" id={`error-${key}`}>{errors[key]}</p> : null;
   return <section className="admin-panel" aria-labelledby="product-form-title">
     <h2 id="product-form-title">{product ? 'Editar producto' : 'Nuevo producto'}</h2>
-    <p>Datos ficticios DEMO. Precio en centavos MXN, sin decimales: 24900 equivale a $249.00.</p>
+    <p>Los cambios se reflejan en el catálogo de referencia. Captura el precio en centavos, por ejemplo 24900 para $249.00 MXN.</p>
     <form ref={form} onSubmit={submit} noValidate>
       <fieldset disabled={busy} className="admin-fields">
         <legend className="sr-only">Datos del producto</legend>

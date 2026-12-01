@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -104,6 +105,16 @@ try {
   rpcAvailable = true;
   await first.getByRole('button', { name: 'Reintentar acceso', exact: true }).click();
   await heading(first, row.name).waitFor();
+  if (process.argv.includes('--review-screenshots')) {
+    const evidence = '../docs/evidencia/CP-007-final';
+    await mkdir(evidence, { recursive: true });
+    for (const width of [360, 1440]) {
+      await first.setViewportSize({ width, height: 900 });
+      await first.evaluate(() => globalThis.document.fonts.ready);
+      await first.screenshot({ path: `${evidence}/admin-${width}.png`, fullPage: true, animations: 'disabled',
+        style: 'astro-dev-toolbar { display: none !important; }' });
+    }
+  }
   phase = 'inicio independiente y copia por opener';
   await heading(second, 'Iniciar sesión').waitFor();
   const [copy] = await Promise.all([first.waitForEvent('popup'), first.evaluate(() => { globalThis.open('/admin'); })]);

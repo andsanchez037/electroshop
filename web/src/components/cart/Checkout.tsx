@@ -16,7 +16,7 @@ function Confirmation({ receipt }: { receipt: Receipt }) {
   useEffect(() => { title.current?.focus(); }, []);
   return <section className="shop-panel shop-receipt">
     <p className="receipt-mark" aria-hidden="true">✓</p>
-    <h2 tabIndex={-1} ref={title}>Pedido DEMO confirmado</h2>
+    <h2 tabIndex={-1} ref={title}>Simulación completada</h2>
     <p><strong>{receipt.reference}</strong></p>
     <p><time dateTime={receipt.date.toISOString()}>{dateFormat.format(receipt.date)}</time></p>
     <ul className="receipt-items">{receipt.items.map(item => <li key={item.sku}>
@@ -115,7 +115,7 @@ export default function Checkout({ loader = loadProducts }: { loader?: typeof lo
       setErrors({});
       setReviewed([]);
     } catch {
-      if (active === lifetime.current) setNotice('No pudimos comprobar el pedido DEMO. Tu carrito se conserva. Intenta de nuevo.');
+      if (active === lifetime.current) setNotice('No pudimos comprobar la selección. Tu carrito se conserva. Intenta de nuevo.');
     } finally {
       pending.current = false;
       if (active === lifetime.current) setBusy(false);
@@ -126,7 +126,7 @@ export default function Checkout({ loader = loadProducts }: { loader?: typeof lo
   if (!ready) return <p role="status" className="empty">Cargando carrito…</p>;
   if (!lines.length) return <EmptyCart />;
   return <>
-    <ol className="checkout-progress" aria-label="Progreso del pedido DEMO">{steps.map((label, index) =>
+    <ol className="checkout-progress" aria-label="Progreso de la simulación">{steps.map((label, index) =>
       <li key={label} aria-current={index === step ? 'step' : undefined}>
         <span aria-hidden="true">{index + 1}</span>{label}
       </li>)}</ol>
@@ -152,8 +152,7 @@ export default function Checkout({ loader = loadProducts }: { loader?: typeof lo
                 onChange={() => { setMethod(option); setErrors({}); if (option === 'pickup') setContact({ ...emptyContact, name: contact.name, email: contact.email }); }} />
                 <span>{deliveryLabel(option)}</span><strong>{option === 'shipping' ? formatCents(shippingCost(option)) : 'Gratis'}</strong>
               </label>)}</fieldset>
-            <p className="shop-fine-print">La tarifa de envío es ficticia. No es una cotización de paquetería.</p>
-            <p>Usa únicamente datos ficticios para esta demostración.</p>
+            <p className="shop-fine-print">Tarifa de envío simulada. Usa datos de ejemplo.</p>
             <div className="delivery-fields">{contactKeys.slice(0, method === 'pickup' ? 2 : undefined).map(key =>
               <div key={key} className={key === 'address' ? 'delivery-address' : undefined}>
                 <label htmlFor={`delivery-${key}`}>{contactFields[key]}</label>
@@ -165,7 +164,7 @@ export default function Checkout({ loader = loadProducts }: { loader?: typeof lo
               </div>)}</div>
             <div className="shop-actions">
               <button className="button secondary" type="button" onClick={() => go(0)}>Volver a revisar</button>
-              <button className="button" type="submit" disabled={changed || issues}>Revisar pedido DEMO</button>
+              <button className="button" type="submit" disabled={changed || issues}>Revisar datos</button>
             </div>
           </form>}
           {step === 2 && <>
@@ -180,7 +179,7 @@ export default function Checkout({ loader = loadProducts }: { loader?: typeof lo
             <div className="shop-actions">
               <button className="button secondary" type="button" disabled={busy} onClick={() => go(changed ? 0 : 1)}>Volver a {changed ? 'revisar' : 'entrega'}</button>
               <button type="button" className="button" disabled={busy || changed || issues} onClick={confirm}>
-                {busy ? 'Verificando disponibilidad…' : 'Confirmar pedido DEMO'}
+                {busy ? 'Verificando disponibilidad…' : 'Confirmar simulación'}
               </button>
             </div>
           </>}

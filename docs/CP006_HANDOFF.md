@@ -1,8 +1,8 @@
-# CP-006 — preparación local del release
+# CP-006 — handoff técnico del release
 
-Rama `cp-006-release-prep`, base exacta `8f4bda41a1b96218b8f26f17680228c4d9cfa427`. Esta entrega prepara el MVP para revisión independiente. La integración en GitHub, la publicación y el smoke público requieren autorización posterior.
+El usuario aceptó el MVP en producción el 30 de noviembre de 2026, incluido el ingreso de administrador. Netlify publicó `main` en `b3d2ded`, según la evidencia aportada para este cierre. [Checkpoint de continuidad](CP006_CHECKPOINT.md)
 
-**Preparación local PASS. Release público BLOCKED_EXTERNAL.** El SHA de revisión es el del commit que agrega este handoff. El patch se exporta desde la base indicada.
+La validación técnica de este handoff corresponde a la preparación original en `cp-006-release-prep`, con base `8f4bda41a1b96218b8f26f17680228c4d9cfa427`. El patch original se exportó desde esa base.
 
 ## Cambios
 
@@ -19,7 +19,7 @@ Rama `cp-006-release-prep`, base exacta `8f4bda41a1b96218b8f26f17680228c4d9cfa42
 - Admin comprueba membresía mediante la RPC de CP-004 y RLS restringe escrituras. La configuración DEMO deja el admin cerrado, y el test 404 de RPC comprueba que tampoco se muestran productos ni controles privilegiados si falta la migración con un usuario autenticado. GoTrue local probó sesión, CRUD, revocación y rechazo de operaciones REST sin membresía.
 - Sin Web Locks las escrituras simultáneas del carrito son de mejor esfuerzo. En admin, una copia restaurada tras desaparecer la pestaña dueña puede ser indistinguible de una recarga. El catálogo necesita JavaScript. Los metadatos de ficha son genéricos antes de hidratar. Las pruebas en lector de pantalla y dispositivo físico quedan pendientes.
 
-## Resultados nuevos de CP-006
+## Resultados de la validación local original
 
 Node 24.6.0, npm 11.5.1, Edge y copia aislada sin `.env.local` de producción. Docker Desktop Linux 29.9.2 y Supabase CLI 3.0.0 para la base desechable.
 
@@ -39,12 +39,12 @@ Node 24.6.0, npm 11.5.1, Edge y copia aislada sin `.env.local` de producción. D
 
 Antes y después, la base desechable tenía cuatro categorías, 16 productos y cero usuarios, membresías, identidades y sesiones. Se detuvo el stack y se conservó su volumen. El smoke solo utilizó el build y orígenes de prueba. La primera comprobación auxiliar de TOML rechazó el prototipo del objeto devuelto por el parser. La comparación normalizada pasó y el archivo de configuración no requirió cambios. La evidencia histórica se conserva en los handoffs originales. [CP004_HANDOFF.md](CP004_HANDOFF.md) · [CP005_HANDOFF.md](CP005_HANDOFF.md)
 
-## Puertas externas
+## Publicación y aceptación
 
-**BLOCKED_EXTERNAL para release público.** CP-004 y CP-005 están en GitHub y pendientes de integrar en `main`. Según los ajustes reportados por el usuario, mergear CP-004 puede disparar a la vez el deploy Netlify y la aplicación de la RPC en Supabase. El historial remoto de la RPC, la identidad demo autorizada, los contextos de entorno efectivos, la disponibilidad Free y el smoke público siguen pendientes. Las instrucciones locales y el orden seguro están en el checklist. [Checklist CP-006](CP006_RELEASE_CHECKLIST.md)
+Los bloqueos de la preparación local quedaron resueltos para la aceptación del usuario. El checklist registra los hitos confirmados y conserva el procedimiento previo al release. [Checklist CP-006](CP006_RELEASE_CHECKLIST.md)
 
-## Revisión independiente
+## Reproducción histórica de la revisión técnica
 
 1. En una copia del commit base `8f4bda41a1b96218b8f26f17680228c4d9cfa427`, comprobar el patch con `git apply --check CP006_REVIEW.patch` y revisar `netlify.toml`, ambos scripts de smoke y la documentación.
 2. Repetir el bloque PowerShell del README. Para reproducir la integración, usar un stack desechable local con las dos migraciones, construir en modo Supabase de loopback y ejecutar los comandos reales y sintéticos registrados arriba.
-3. Revisar el checklist y emitir el dictamen local antes de autorizar cualquier cambio de integración o publicación. [Reproducción en README](../README.md) · [Checklist CP-006](CP006_RELEASE_CHECKLIST.md)
+3. Consultar el cierre vigente y el procedimiento histórico de publicación. [Reproducción en README](../README.md) · [Checklist CP-006](CP006_RELEASE_CHECKLIST.md) · [Checkpoint de continuidad](CP006_CHECKPOINT.md)

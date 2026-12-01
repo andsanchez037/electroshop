@@ -1,18 +1,16 @@
 import { categories, formatPrice, productUrl, type Product } from '../data/catalog';
-import ProductArt from './ProductArt';
+import ProductImage, { productImages } from './ProductImage';
 import { AddToCart } from './cart/CartControls';
 
 export default function ProductCard({ product, purchasable = false }: { product: Product; purchasable?: boolean }) {
   return <article className="product-card">
     <a href={productUrl(product.sku)} className="product-link">
-      <ProductArt category={product.category} />
+      <ProductImage product={product} asset={productImages(product.sku)[0]} sizes="(min-width: 1024px) 25vw, 50vw" />
       <div className="card-body">
-        <p className="eyebrow">{categories.find(category => category.id === product.category)?.name} · DEMO</p>
+        <p className="sku">{product.sku} <span>· {categories.find(category => category.id === product.category)?.name}</span></p>
         <h3>{product.name}</h3>
-        <p className="sku">{product.sku}</p>
-        <div className="price-row"><strong>{formatPrice(product.price_cents)}</strong><span aria-hidden="true">↗</span></div>
-        <p className={`stock ${product.stock_demo ? '' : 'unavailable'}`}>{product.stock_demo ? '● Disponible demo' : '○ Sin stock demo'}</p>
-        <span className="card-detail">Ver producto <span aria-hidden="true">→</span></span>
+        <div className="price-row"><strong>{formatPrice(product.price_cents)}</strong><span>MXN</span></div>
+        <p className={`stock ${product.stock_demo ? '' : 'unavailable'}`}>{product.stock_demo ? 'Disponible' : 'Agotado'}</p>
       </div>
     </a>
     {purchasable && <AddToCart product={product} compact />}

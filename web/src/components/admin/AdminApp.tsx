@@ -18,6 +18,8 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
   const [editor, setEditor] = useState<AdminProduct | 'new' | null>(null);
   const [deleting, setDeleting] = useState<AdminProduct | null>(null);
   const [query, setQuery] = useState(''); const [visibility, setVisibility] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [stock, setStock] = useState('');
   const epoch = useRef(0); const action = useRef(false);
   const identity = useRef<string | null | undefined>(undefined);
   const signingOut = useRef(false);
@@ -117,11 +119,20 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
     } finally { action.current = false; setBusy(false); }
   }
   const retry = () => { setError(''); setRevision(n => n + 1); };
-  const filtered = products.filter(p => (!query || normalize(`${p.sku} ${p.name}`).includes(normalize(query))) && (!visibility || String(p.is_active) === visibility));
+  const filtered = products.filter(product =>
+    (!query || normalize(`${product.sku} ${product.name}`).includes(normalize(query)))
+    && (!visibility || String(product.is_active) === visibility)
+    && (!selectedCategory || product.category_id === selectedCategory)
+    && (!stock || (product.stock_demo > 0) === (stock === 'available')));
+  const categoriesById = new Map(categories.map(category => [category.id, category]));
   return <div className="admin-app">
     {notice && <p role="status" className="notice">{notice}</p>}
     {error && <p role="alert" className="admin-error">{error}</p>}
-    {session && <div className="admin-actions"><span>{access === 'admin' ? 'Administrador verificado en PostgreSQL' : 'Sesión autenticada · acceso pendiente o no autorizado'}</span><button className="button secondary" disabled={busy} onClick={logout}>Cerrar sesión</button></div>}
+    {session && <div className="admin-nav">
+      {access === 'admin' ? <nav aria-label="Navegación administrativa"><a href="#admin-catalog">Catálogo</a></nav>
+        : <span>Sesión iniciada · Acceso pendiente o no autorizado</span>}
+      <button className="button secondary" disabled={busy} onClick={logout}>Cerrar sesión</button>
+    </div>}
     {access === 'checking' && <p role="status">Verificando acceso…</p>}
     {access === 'login' && <section className="admin-panel admin-login" aria-labelledby="login-title"><h2 id="login-title">Iniciar sesión</h2><p>Acceso exclusivo a administradores autorizados.</p>
       <form onSubmit={login}><fieldset disabled={busy} className="admin-fields"><legend className="sr-only">Credenciales</legend>
@@ -132,13 +143,48 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
     {access === 'denied' && <section className="admin-panel"><h2>Acceso no autorizado</h2><p>Una cuenta autenticada no concede permisos de administración. Solicita al operador que revise tu acceso.</p><button className="button secondary" onClick={retry}>Verificar acceso</button></section>}
     {access === 'error' && <section className="admin-panel"><h2>No pudimos verificar la administración</h2><p>El listado permanece cerrado hasta comprobar sesión y permisos.</p><button className="button secondary" onClick={retry}>Reintentar acceso</button></section>}
     {access === 'admin' && <>
-      <h2>Productos del catálogo</h2>
-      <div className="admin-actions"><p role="status">{products.length} productos · {products.filter(p => p.is_active).length} activos · {products.filter(p => !p.stock_demo).length} sin stock</p><button className="button" disabled={busy || !!editor || !!deleting} onClick={() => { setEditor('new'); setNotice(''); }}>Nuevo producto</button><button className="button secondary" disabled={busy || !!editor || !!deleting} onClick={retry}>Actualizar listado</button></div>
+      <h2 id="admin-catalog">Productos del catálogo</h2>
+      <div className="admin-actions"><p role="status">{products.length} {products.length === 1 ? 'producto' : 'productos'} · {products.filter(p => p.is_active).length} activos · {products.filter(p => !p.stock_demo).length} sin stock</p><button className="button" disabled={busy || !!editor || !!deleting} onClick={() => { setEditor('new'); setNotice(''); }}>Nuevo producto</button><button className="button secondary" disabled={busy || !!editor || !!deleting} onClick={retry}>Actualizar listado</button></div>
       {editor && <><h2 className="sr-only" ref={heading} tabIndex={-1}>Formulario de producto</h2><ProductForm key={editor === 'new' ? 'new' : editor.id} product={editor === 'new' ? undefined : editor} categories={categories} busy={busy} onCancel={() => setEditor(null)} onSave={(value: ProductDraft) => mutate(() => gateway!.saveProduct(value, editor === 'new' ? undefined : editor.id), 'Producto guardado.')} /></>}
       {deleting && <section className="admin-panel admin-confirm" role="region" aria-labelledby="delete-title"><h2 id="delete-title">Confirmar eliminación</h2><p>¿Eliminar definitivamente {deleting.sku} · {deleting.name}? Esta acción no se puede deshacer. Puedes ocultarlo mediante edición en su lugar.</p><div className="admin-actions"><button className="button secondary" ref={deleteCancel} disabled={busy} onClick={() => setDeleting(null)}>Cancelar eliminación</button><button className="button danger" disabled={busy} onClick={() => mutate(() => gateway!.deleteProduct(deleting.id), 'Producto eliminado.')}>{busy ? 'Eliminando…' : 'Eliminar definitivamente'}</button></div></section>}
-      <div className="admin-filters"><div><label htmlFor="admin-search">Buscar producto por nombre o SKU</label><input id="admin-search" value={query} onChange={e => setQuery(e.target.value)} type="search" /></div><div><label htmlFor="admin-visibility">Filtrar visibilidad</label><select id="admin-visibility" value={visibility} onChange={e => setVisibility(e.target.value)}><option value="">Todos</option><option value="true">Activos</option><option value="false">Ocultos</option></select></div></div>
-      <p role="status">{filtered.length} resultados</p>
-      {filtered.length === 0 ? <p className="empty">No hay productos que mostrar.</p> : <ul className="admin-products">{filtered.map(p => <li key={p.id} className="admin-panel"><div><h3>{p.name}</h3><p className="sku">{p.sku}</p><p>{formatPrice(p.price_cents)} · {categories.find(c => c.id === p.category_id)?.name}</p><p>{p.is_active ? 'Activo' : 'Oculto'} · {p.stock_demo ? `${p.stock_demo} unidades demo` : 'Sin stock demo'}{categories.find(c => c.id === p.category_id)?.is_active === false ? ' · Categoría oculta: no visible al público' : ''}</p></div><div className="admin-actions"><button className="button secondary" aria-label={`Editar ${p.sku}`} disabled={busy || !!editor || !!deleting} onClick={() => { setEditor(p); setNotice(''); }}>Editar</button><button className="text-button" aria-label={`Eliminar ${p.sku}`} disabled={busy || !!editor || !!deleting} onClick={() => { setDeleting(p); setNotice(''); }}>Eliminar</button></div></li>)}</ul>}
+      <div className="admin-filters">
+        <div><label htmlFor="admin-search">Buscar producto por nombre o SKU</label><input id="admin-search" value={query} onChange={e => setQuery(e.target.value)} type="search" /></div>
+        <div><label htmlFor="admin-visibility">Filtrar visibilidad</label><select id="admin-visibility" value={visibility} onChange={e => setVisibility(e.target.value)}><option value="">Todos</option><option value="true">Activos</option><option value="false">Ocultos</option></select></div>
+        <div><label htmlFor="admin-list-category">Filtrar categoría</label><select id="admin-list-category" value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)}>
+          <option value="">Todas</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </select></div>
+        <div><label htmlFor="admin-list-stock">Filtrar existencias</label><select id="admin-list-stock" value={stock} onChange={e => setStock(e.target.value)}>
+          <option value="">Todas</option><option value="available">Con existencias</option><option value="empty">Agotados</option>
+        </select></div>
+      </div>
+      <p role="status">{filtered.length} {filtered.length === 1 ? 'resultado' : 'resultados'}</p>
+      {filtered.length === 0 ? <div className="empty">
+        <p>No hay productos que mostrar.</p>
+        {products.length > 0 && <button type="button" className="button secondary" onClick={() => {
+          setQuery(''); setVisibility(''); setSelectedCategory(''); setStock('');
+        }}>Limpiar filtros</button>}
+      </div> : <table className="admin-products" aria-labelledby="admin-catalog" role="table">
+        <thead role="rowgroup"><tr role="row">
+          {['Producto', 'Categoría', 'Precio MXN', 'Existencias', 'Visibilidad', 'Acciones'].map(label =>
+            <th key={label} scope="col" role="columnheader">{label}</th>)}
+        </tr></thead>
+        <tbody role="rowgroup">{filtered.map(product => {
+          const category = categoriesById.get(product.category_id);
+          return <tr key={product.id} role="row">
+            <th scope="row" role="rowheader"><h3>{product.name}</h3><p className="sku">{product.sku}</p></th>
+            <td role="cell" data-label="Categoría">{category?.name}</td>
+            <td role="cell" data-label="Precio MXN" className="admin-number">{formatPrice(product.price_cents)}</td>
+            <td role="cell" data-label="Existencias"><span className={product.stock_demo ? 'stock' : 'stock unavailable'}>{product.stock_demo ? `${product.stock_demo} unidades` : 'Agotado'}</span></td>
+            <td role="cell" data-label="Visibilidad">{product.is_active ? 'Activo' : 'Oculto'}{category?.is_active === false && <small>Categoría oculta</small>}</td>
+            <td role="cell"><div className="admin-actions">
+              <button className="button secondary" aria-label={`Editar ${product.sku}`} disabled={busy || !!editor || !!deleting}
+                onClick={() => { setEditor(product); setNotice(''); }}>Editar</button>
+              <button className="text-button" aria-label={`Eliminar ${product.sku}`} disabled={busy || !!editor || !!deleting}
+                onClick={() => { setDeleting(product); setNotice(''); }}>Eliminar</button>
+            </div></td>
+          </tr>;
+        })}</tbody>
+      </table>}
     </>}
   </div>;
 }

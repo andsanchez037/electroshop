@@ -2,6 +2,9 @@
 import Layout from '../layouts/Layout.astro';
 import ProductDetail from '../components/ProductDetail';
 ---
-<Layout title="Ficha de producto demo" description="Consulta un producto ficticio por SKU: descripción, precio MXN y stock de demostración. No se procesan compras.">
-  <div class="container section"><a href="/catalogo" class="back-link">← Volver al catálogo</a><noscript><p class="notice">Activa JavaScript para consultar el SKU de esta dirección.</p></noscript><ProductDetail client:load /></div>
+<Layout title="Producto" description="Consulta información, precio y disponibilidad de un producto del catálogo de Electro Shop.">
+  <div class="container section product-page">
+    <noscript><p class="notice">Activa JavaScript para consultar el producto.</p><a class="text-button" href="/catalogo">Volver al catálogo</a></noscript>
+    <ProductDetail client:load />
+  </div>
 </Layout>

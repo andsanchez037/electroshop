@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type SubmitEvent } from 'react';
 import type { Product } from '../../data/catalog';
-import { itemCount, parseQuantity, validQuantity } from '../../data/cart';
+import { parseQuantity, validQuantity } from '../../data/cart';
 import { cart, useCart } from '../../data/cart-store';
 
 export function CartIcon() {
@@ -9,14 +9,7 @@ export function CartIcon() {
   </svg>;
 }
 
-export function CartLink({ current }: { current: boolean }) {
-  const { lines } = useCart();
-  const count = itemCount(lines);
-  return <a className="header-cart" href="/carrito" aria-current={current ? 'page' : undefined}>
-    <CartIcon /><span>Carrito</span>{' '}<strong>{count.toLocaleString('es-MX')}</strong>{' '}
-    <span className="sr-only">{count === 1 ? 'artículo' : 'artículos'}</span>
-  </a>;
-}
+export const cartAddedEvent = 'electroshop:cart-added';
 
 export function AddToCart({ product, compact = false }: { product: Product; compact?: boolean }) {
   const { lines, ready, memoryOnly } = useCart();
@@ -31,7 +24,8 @@ export function AddToCart({ product, compact = false }: { product: Product; comp
   async function add(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current || performance.now() - lastAdd.current < 350) return;
-    const units = parseQuantity(quantity);
+    const trigger = event.nativeEvent.submitter;
+    const units = compact ? 1 : parseQuantity(quantity);
     if (!validQuantity(units) || units > remaining) {
       setFeedback({ error: `Elige una cantidad de 1 a ${remaining}.` });
       field.current?.focus();
@@ -45,6 +39,7 @@ export function AddToCart({ product, compact = false }: { product: Product; comp
       else {
         lastAdd.current = performance.now();
         setFeedback({ quantity: units });
+        window.dispatchEvent(new CustomEvent(cartAddedEvent, { detail: trigger }));
       }
     } finally {
       pending.current = false;
@@ -52,18 +47,17 @@ export function AddToCart({ product, compact = false }: { product: Product; comp
     }
   }
   return <form className={compact ? 'add-product add-product-compact' : 'add-product'} onSubmit={add} noValidate>
-    <label htmlFor={id}>Cantidad<span className="sr-only"> de {product.name}</span></label>
+    {!compact && <label htmlFor={id}>Cantidad<span className="sr-only"> de {product.name}</span></label>}
     <div className="add-product-actions">
-      <input id={id} ref={field} type="number" inputMode="numeric" min="1" max={Math.max(remaining, 1)} step="1"
+      {!compact && <input id={id} ref={field} type="number" inputMode="numeric" min="1" max={Math.max(remaining, 1)} step="1"
         value={quantity} onChange={event => { setQuantity(event.target.value); setFeedback({}); }}
-        disabled={!ready || remaining <= 0 || busy} aria-invalid={feedback.error ? true : undefined} aria-describedby={feedback.error ? `${id}-message` : undefined} />
+        disabled={!ready || remaining <= 0 || busy} aria-invalid={feedback.error ? true : undefined} aria-describedby={feedback.error ? `${id}-message` : undefined} />}
       <button className="button" disabled={!ready || remaining <= 0 || busy} type="submit"
-        aria-label={`Agregar al carrito: ${product.name}`}>{busy ? 'Agregando…' : 'Agregar al carrito'}</button>
+        aria-label={`Agregar al carrito: ${product.name}`} aria-describedby={feedback.error ? `${id}-message` : undefined}>{busy ? 'Agregando…' : compact ? 'Agregar' : 'Agregar al carrito'}</button>
     </div>
     <div className="add-product-feedback" id={`${id}-message`} role="status">
       {feedback.error ?? (feedback.quantity ? `${feedback.quantity} ${feedback.quantity === 1 ? 'unidad agregada' : 'unidades agregadas'}.`
-        : !product.stock_demo ? 'Agotado' : remaining <= 0 ? 'Ya agregaste todas las unidades disponibles.' : '')}
-      {feedback.quantity && <> <a href="/carrito">Ver carrito</a></>}
+        : product.stock_demo > 0 && remaining <= 0 ? 'Ya agregaste todas las unidades disponibles.' : '')}
       {feedback.quantity && memoryOnly && <p>El navegador bloquea el guardado. La selección puede perderse al salir.</p>}
     </div>
   </form>;

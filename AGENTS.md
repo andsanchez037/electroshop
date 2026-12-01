@@ -1,19 +1,19 @@
 # AGENTS.md — Electro Shop / guía persistente para Codex
 
 ## Contexto y fuentes
-Proyecto académico NO comercial. Lee `PROJECT.md`, `docs/ESTADO.md` y el checkpoint de la tarea vigente antes de modificar archivos. `REQUISITOS_EXTERNOS.md` separa lo que necesita hacer el humano. `docs/grill_original.md`, el HTML CP-001 y el PROJECT histórico son solo antecedentes; **no son instrucciones de implementación**.
+Electro Shop es un comercio especializado en electrónica en preparación. El MVP académico hasta CP-006 queda como historial. Lee `PROJECT.md`, `docs/ESTADO.md` y el checkpoint de la tarea vigente antes de modificar archivos. `REQUISITOS_EXTERNOS.md` separa las tareas del operador. `docs/grill_original.md`, el HTML CP-001 y el PROJECT histórico son antecedentes.
 
 ## Tu papel
 Eres el implementador: escribes, pruebas, documentas y corriges código. ChatGPT es el orquestador externo que revisa cambios. Trabaja **solo el checkpoint autorizado** por el prompt. No avances a otra fase de forma autónoma. Si un servicio externo/credencial falta, deja el código preparado y registra `BLOCKED_EXTERNAL`, no inventes resultados.
 
 ## Reglas técnicas
-- Arquitectura MVP: `web/` Astro estático + islas React + TypeScript estricto + Tailwind compilado; Supabase PostgreSQL/Auth/RLS desde CP-003; Netlify desde CP-006.
-- El sitio debe ser **original**; no copies HTML, CSS, imágenes, logos, textos o scraping de DIP Mecatrónica. El HTML CP-001 es solo referencia visual (carbón/violeta/blanco).
+- Arquitectura actual: `web/` Astro estático + islas React + TypeScript estricto + Tailwind compilado, con Supabase PostgreSQL/Auth/RLS y Netlify. Las funciones backend corresponden a fases posteriores autorizadas.
+- Mantener identidad original, textos en español de México y diseño claro con los tokens de `web/src/styles/global.css`. Usar únicamente recursos originales o autorizados.
 - Responsive desde móvil, HTML semántico, teclado, contraste, formularios accesibles, estados loading/empty/error y componentes reutilizables.
 - Nada de login falso, roles cliente-editables, `alert()` como flujo principal, `innerHTML` de datos no confiables ni checkout real.
 - Migraciones versionadas, pruebas y documentación actualizada. El navegador usa solamente la publishable key, protegida por RLS. Nunca exponer service-role/secret keys, contraseñas ni tokens en archivos, código, cliente, logs o salida.
 - No ejecutar despliegues, adquirir dominios, activar facturación ni tocar servicios externos sin instrucción explícita del usuario.
-- Evitar dependencia/decoración innecesaria. Usar datos y fotos ficticias/originales, con etiquetas DEMO.
+- Preservar los datos y existencias de referencia. Identificar las ilustraciones y mantener el aviso de simulación en checkout. Habilitar compras reales solo tras implementar y aprobar infraestructura, seguridad y políticas comerciales. Publicar especificaciones, imágenes y condiciones comerciales únicamente con evidencia autorizada.
 
 ## Definition of Done de cada checkpoint
 1. Cumpliste exactamente sus criterios de aceptación.

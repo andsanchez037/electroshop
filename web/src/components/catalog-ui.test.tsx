@@ -4,18 +4,39 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import Catalog from './Catalog';
 import ProductDetail from './ProductDetail';
+import type { Product } from '../data/catalog';
 
 // Real-browser smoke covers these rules, which need CSS and a canvas.
 const jsdomAxeRules = { 'color-contrast': { enabled: false }, 'label-content-name-mismatch': { enabled: false } };
 afterEach(() => { cleanup(); window.history.replaceState({}, '', '/'); });
 
 describe('Catálogo interactivo', () => {
+  it('ordena en ambos sentidos por centavos y por nombre, y restablece el orden del origen', async () => {
+    const source: readonly Product[] = Object.freeze([
+      { sku: 'QA-1', name: 'Zócalo', category: 'componentes', description: 'Referencia', price_cents: 101, stock_demo: 1 },
+      { sku: 'QA-2', name: 'Adaptador 10', category: 'energia', description: 'Referencia', price_cents: 100, stock_demo: 1 },
+      { sku: 'QA-3', name: 'Adaptador 2', category: 'energia', description: 'Referencia', price_cents: 102, stock_demo: 1 },
+    ]);
+    const user = userEvent.setup();
+    render(<Catalog loader={async () => source} />);
+    await screen.findByText('3 de 3 productos');
+    const names = () => screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent);
+    const select = screen.getByLabelText('Ordenar');
+    await user.selectOptions(select, 'price-asc');
+    expect(names()).toEqual(['Adaptador 10', 'Zócalo', 'Adaptador 2']);
+    await user.selectOptions(select, 'price-desc');
+    expect(names()).toEqual(['Adaptador 2', 'Zócalo', 'Adaptador 10']);
+    await user.selectOptions(select, 'name');
+    expect(names()).toEqual(['Adaptador 2', 'Adaptador 10', 'Zócalo']);
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    expect(names()).toEqual(['Zócalo', 'Adaptador 10', 'Adaptador 2']);
+  });
   it('combina filtros, anuncia cero resultados y permite limpiar', async () => {
     const user = userEvent.setup();
     render(<Catalog />);
     await screen.findByText('16 de 16 productos');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'componentes');
-    await user.click(screen.getByLabelText('Solo disponibles demo'));
+    await user.click(screen.getByLabelText('Solo disponibles'));
     expect(screen.getByText('3 de 16 productos')).toBeTruthy();
     await user.type(screen.getByLabelText('Nombre o SKU'), 'inexistente');
     expect(screen.getByText('No encontramos coincidencias')).toBeTruthy();
@@ -55,7 +76,7 @@ describe('Ficha por SKU', () => {
     window.history.replaceState({}, '', '/producto?sku=es-d001');
     const { container } = render(<main><ProductDetail /></main>);
     await screen.findByRole('heading', { name: 'Placa de desarrollo Nova' });
-    expect(screen.getByText('8 unidades de stock demo')).toBeTruthy();
+    expect(screen.getByText('8 unidades disponibles')).toBeTruthy();
     expect(screen.getByLabelText(/Cantidad de Placa/).getAttribute('max')).toBe('8');
     expect(screen.getByRole('button', { name: /Agregar al carrito/ }).hasAttribute('disabled')).toBe(false);
     const result = await axe.run(container, { rules: jsdomAxeRules });
@@ -70,7 +91,7 @@ describe('Ficha por SKU', () => {
   it('deshabilita cantidad si no hay stock', async () => {
     window.history.replaceState({}, '', '/producto?sku=ES-C003');
     render(<ProductDetail />);
-    await screen.findByText('Sin stock demo');
+    await screen.findByText('Agotado', { selector: '.stock' });
     expect(screen.getByLabelText(/^Cantidad de /).hasAttribute('disabled')).toBe(true);
   });
 });

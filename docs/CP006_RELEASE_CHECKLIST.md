@@ -1,6 +1,18 @@
 # CP-006 — lista de integración y publicación
 
-**Alcance vigente.** Preparación y verificación local. Cada operación en GitHub, Netlify o Supabase requiere autorización explícita. El sitio indicado es `electroshopmzt.netlify.app`, vinculado según el usuario a `andsanchez037/electroshop`.
+**Cierre al 30 de noviembre de 2026.** MVP aceptado en producción por el usuario. [Sitio publicado](https://electroshopmzt.netlify.app/) · [Checkpoint de continuidad](CP006_CHECKPOINT.md)
+
+## Hitos de aceptación
+
+- [x] GitHub `main` confirmado en `b3d2dedaa1067267435109587a880ff59934efdb`, con CP-004 (`63ca64f`) y CP-005 (`33b452a`) en su historial.
+- [x] Netlify publicó `b3d2ded` en 12 segundos y conserva la publicación automática habilitada, según la evidencia aportada.
+- [x] Supabase de producción tenía la migración `20261107000100`, la RPC `current_user_is_admin()`, RLS activo en `products`, `categories` y `admin_users`, cuatro categorías y 16 productos, según la evidencia aportada.
+- [x] El usuario confirmó la membresía administrativa de una cuenta Auth confirmada y el ingreso tras restablecer su contraseña.
+- [x] El usuario confirmó catálogo, fichas, carrito, checkout DEMO y acceso de administrador en producción.
+
+## Procedimiento previo al release (histórico)
+
+Las casillas siguientes conservan el procedimiento original para preparar una publicación. El estado vigente y las comprobaciones de producción sin evidencia individual figuran en el checkpoint. Cualquier operación posterior en GitHub, Netlify o Supabase requiere autorización explícita.
 
 ## 1. Puertas antes de integrar
 

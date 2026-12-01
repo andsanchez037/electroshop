@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadProducts, productUrl, type Product } from '../../data/catalog';
 import { formatCents, itemCount, lineTotal, subtotal, type ReviewedLine } from '../../data/cart';
-import ProductArt from '../ProductArt';
+import ProductImage, { productImages } from '../ProductImage';
 import { CartIcon } from './CartControls';
 
 export const demoNotice = 'DEMO: no se procesó ninguna compra, pago ni pedido real.';
@@ -26,7 +26,7 @@ export function EmptyCart() {
   return <section className="empty shop-empty">
     <div className="empty-icon"><CartIcon /></div>
     <h2>Tu carrito está vacío</h2>
-    <p>Explora el catálogo y agrega las piezas para tu próximo proyecto.</p>
+    <p>Explora el catálogo y agrega los productos que necesitas.</p>
     <a href="/catalogo" className="button">Explorar catálogo</a>
   </section>;
 }
@@ -51,27 +51,27 @@ export function OrderSummary({ lines, shipping, children }: { lines: readonly Re
       <div className="order-total"><dt>Total <span>MXN</span></dt><dd>{valid ? formatCents(sum + (shipping ?? 0n)) : 'Por revisar'}</dd></div>
     </dl>
     {children}
-    <p className="shop-fine-print">Proyecto académico. Aquí no se realiza ninguna compra ni pago.</p>
   </aside>;
 }
 
-export function ShoppingLines({ lines, onQuantity, onRemove }: {
+export function ShoppingLines({ lines, onQuantity, onRemove, removeIdPrefix = 'cart-remove' }: {
   lines: readonly ReviewedLine[];
   onQuantity?: (line: ReviewedLine, quantity: number) => void;
   onRemove?: (sku: string) => void;
+  removeIdPrefix?: string;
 }) {
   return <ul className="shopping-lines" aria-label="Productos seleccionados">{lines.map(line => {
     const { product, quantity, sku, issue } = line;
     const name = product?.name ?? sku;
     return <li key={sku} className="shopping-line">
-      {product ? <ProductArt category={product.category} /> : <div className="line-placeholder"><CartIcon /></div>}
+      {product ? <ProductImage product={product} asset={productImages(sku)[0]} sizes="104px" /> : <div className="line-placeholder"><CartIcon /></div>}
       <div className="line-description">
         <h3>{product ? <a href={productUrl(sku)}>{name}</a> : 'Producto no disponible'}</h3>
         <p className="sku">{sku}</p>
         {product && <p>{formatCents(product.price_cents)} <span className="shop-fine-print">por unidad</span></p>}
         <p className={issue ? 'shop-warning' : 'stock'}>{issue === 'missing' ? 'Ya no aparece en el catálogo. Elimínalo para continuar.'
           : issue === 'stock' ? product.stock_demo ? `Quedan ${product.stock_demo} unidades. Ajusta la cantidad o elimina el producto.` : 'Agotado. Elimínalo para continuar.'
-            : 'Disponible · DEMO'}</p>
+            : 'Disponible'}</p>
       </div>
       <div className="line-actions">
         <strong>{product ? formatCents(lineTotal(product.price_cents, quantity)) : '—'}</strong>
@@ -82,7 +82,7 @@ export function ShoppingLines({ lines, onQuantity, onRemove }: {
         </div> : <span className="shop-fine-print">{quantity} {quantity === 1 ? 'unidad' : 'unidades'}</span>}
         {onQuantity && issue === 'stock' && product.stock_demo > 0 &&
           <button className="text-button" type="button" onClick={() => onQuantity(line, product.stock_demo)}>Ajustar a {product.stock_demo}</button>}
-        {onRemove && <button id={`cart-remove-${sku}`} className="text-button line-remove" type="button" aria-label={`Eliminar ${name} del carrito`} onClick={() => onRemove(sku)}>Eliminar</button>}
+        {onRemove && <button id={`${removeIdPrefix}-${sku}`} className="text-button line-remove" type="button" aria-label={`Eliminar ${name} del carrito`} onClick={() => onRemove(sku)}>Eliminar</button>}
       </div>
     </li>;
   })}</ul>;
