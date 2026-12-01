@@ -16,6 +16,7 @@ La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling
 | CP-006 | **Aceptado en producción · 2026-11-30** | Usuario y Codex | Netlify publicó `b3d2ded`; el usuario aprobó el recorrido del MVP. Cierre documental para revisión |
 | CP-007 | Publicado | Codex | Escaparate comercial en `d51227e`; smoke público aprobado |
 | CP-008 | Revisión local | Codex | Temas, ficha comercial y administración de fotografías |
+| CP-009 | Revisión local | Codex | Pedidos, inventario independiente y reservas |
 
 ## Bitácora (Codex debe agregar entradas sin borrar historial)
 
@@ -256,3 +257,8 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **PASS** en Edge y axe a 360, 390, 768, 1024 y 1440 px. `npm.cmd run smoke -- --cp008-evidence` y `npm.cmd run smoke -- --supabase-local --no-screenshots` completaron el carrito y la confirmación simulada a 360/1440 px en ambos temas, incluidos el cambio de preferencia del sistema, persistencia de tema y ausencia de persistencia de datos de entrega.
 - **PASS** en `npm.cmd run test:admin:browser -- --cp008-evidence` con SDK/transportes de prueba y `npm.cmd run test:admin:local` sobre build estático aislado, con GoTrue, PostgREST y PostgreSQL locales. Se acreditaron especificaciones, CRUD, revocación, REST de usuarios sin permiso, limpieza de fixtures y carga/verificación/retiro en la Function con Cloudinary simulado. El servidor de desarrollo existente se conservó.
 - La evidencia local contiene 28 capturas y se conserva aparte del parche. El parche versiona la migración, sus pruebas, la Function, las vistas y la documentación de CP-008. El parche contiene cero binarios nuevos.
+
+### 2026-11-30 — CP-009 / PASS LOCAL
+- Pedidos, inventario físico, idempotencia y reservas en Supabase local. Functions de checkout, stock y vencimiento.
+- Check, lint, 104 Vitest, seed, build, smoke DEMO y 133 pgTAP aprobados. Prueba concurrente: una reserva para la última unidad.
+- Activación comercial deshabilitada. [Entrega y reproducción](CP009_HANDOFF.md) · [Continuidad](CP009_CHECKPOINT.md)

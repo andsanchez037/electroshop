@@ -1,10 +1,12 @@
-﻿# Electro Shop · escaparate de electrónica
+# Electro Shop · escaparate de electrónica
 
 CP-007 prepara el escaparate comercial de Electro Shop. Incluye catálogo de referencia, ficha por SKU, carrito lateral, checkout simulado y administración mediante Supabase Auth. El checkout no cobra, genera pedidos reales ni guarda datos de entrega. CP-006 conserva la evidencia del MVP aceptado y publicado. [Checkpoint CP-007](docs/CP007_CHECKPOINT.md) · [Historial CP-006](docs/CP006_CHECKPOINT.md)
 
 Para probar CP-007, inicia el sitio en modo `demo` desde `web/`. Abre Inicio, elige una categoría, cambia el orden del catálogo y abre una ficha. Agrega una pieza, ajusta la cantidad en el panel lateral y usa Escape para cerrarlo y regresar al control anterior. Abre el carrito completo y completa la simulación con datos de ejemplo. [Guía de reproducción](docs/CP007_CHECKPOINT.md) · [Entrega final y capturas](docs/CP007_HANDOFF.md)
 
 CP-008 agrega ficha comercial, temas claro/oscuro/sistema y administración de fotografías en la rama local. Para el catálogo Supabase, usa un stack desechable con la migración CP-008 aplicada. Para probar la Function sin Cloudinary, ejecuta las pruebas de medios con transporte simulado. [Handoff y comandos](docs/CP008_HANDOFF.md) · [Configuración externa](docs/CP008_EXTERNAL_SETUP.md)
+
+CP-009 incorpora pedidos privados, reserva transaccional e inventario verificable con Functions locales. El checkout conserva la simulación por defecto. [Arquitectura y pruebas](docs/CP009_HANDOFF.md)
 
 ## Ejecutar en Windows / VS Code
 
