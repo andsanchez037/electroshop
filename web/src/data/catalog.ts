@@ -13,6 +13,7 @@ export interface Product {
   readonly description: string;
   readonly price_cents: number;
   readonly stock_demo: number;
+  readonly commercialStock?: number;
   readonly catalogStatus?: 'reference' | 'verified';
   readonly brand?: string;
   readonly manufacturerModel?: string;
@@ -44,8 +45,9 @@ export const findProduct = (sku: string | null) => products.find(product => norm
 export function filterProducts(source: readonly Product[], query = '', category = '', available = false) {
   const search = normalize(query);
   return source.filter(product => (!search || normalize(`${product.name} ${product.sku}`).includes(search))
-    && (!category || product.category === category) && (!available || product.stock_demo > 0));
+    && (!category || product.category === category) && (!available || stockLimit(product) > 0));
 }
+export const stockLimit = (product: Product) => product.commercialStock ?? product.stock_demo;
 export const formatPrice = (cents: number) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(cents / 100);
 export const productUrl = (sku: string) => `/producto?sku=${encodeURIComponent(sku)}`;
 

@@ -1,4 +1,4 @@
-import type { Product } from './catalog';
+import { stockLimit, type Product } from './catalog';
 
 export interface CartLine { sku: string; quantity: number }
 export type CartIssue = 'missing' | 'stock';
@@ -41,9 +41,9 @@ export const encodeCart = (lines: readonly CartLine[]) => JSON.stringify({ versi
 export function changeCart(lines: readonly CartLine[], product: Product, quantity: number, increment = false) {
   const current = lines.find(line => line.sku === product.sku);
   if (!validSku(product.sku) || !validQuantity(quantity)) return { error: 'Elige una cantidad entera válida.' } as const;
-  if (!product.stock_demo) return { error: 'Este producto está agotado.' } as const;
+  if (!stockLimit(product)) return { error: 'Este producto está agotado.' } as const;
   const next = quantity + (increment ? current?.quantity ?? 0 : 0);
-  if (next > product.stock_demo) return { error: `Solo hay ${product.stock_demo} unidades disponibles en la demo.` } as const;
+  if (next > stockLimit(product)) return { error: `Solo hay ${stockLimit(product)} unidades disponibles.` } as const;
   if (!current && lines.length >= CART_LIMIT) return { error: `Tu carrito admite hasta ${CART_LIMIT} productos distintos.` } as const;
   return { lines: current
     ? lines.map(line => line.sku === product.sku ? { sku: product.sku, quantity: next } : line)
@@ -55,7 +55,7 @@ export function reconcileCart(lines: readonly CartLine[], products: readonly Pro
   return lines.map(line => {
     const product = catalog.get(line.sku);
     if (!product) return { ...line, product, issue: 'missing' };
-    return { ...line, product, issue: line.quantity > product.stock_demo ? 'stock' : undefined };
+    return { ...line, product, issue: line.quantity > stockLimit(product) ? 'stock' : undefined };
   });
 }
 

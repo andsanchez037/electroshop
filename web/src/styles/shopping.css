@@ -100,3 +100,7 @@ html:has(.cart-drawer[open]) { overflow: hidden; }
   .checkout-progress li { align-items: flex-start; font-size: .78rem; }
   .drawer-body .line-actions { display: flex; flex-wrap: wrap; }
 }
+
+.guest-address { border: 0; padding: 0; margin: 1.5rem 0; min-inline-size: 0; }
+.guest-address legend { font-weight: 700; margin-block-end: .75rem; }
+.tracking-panel { max-inline-size: 48rem; }

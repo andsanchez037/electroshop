@@ -9,7 +9,9 @@ const productId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export const tokenPattern = /^[a-f0-9]{64}$/;
 
 export class Failure extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code); }
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) { super(code); this.status = status; this.code = code; }
 }
 
 export interface Config {
@@ -34,9 +36,10 @@ function baseUrl(value: string | undefined, local: boolean): string | undefined 
   } catch { return; }
 }
 
-export function configFrom(env: Env): Config | undefined {
+export function configFrom(env: Env, requireEnabled = true): Config | undefined {
   const mode = env.COMMERCIAL_CHECKOUT_MODE;
-  if (env.COMMERCIAL_CHECKOUT_ENABLED !== 'true' || mode !== 'local') return;
+  if ((requireEnabled && env.COMMERCIAL_CHECKOUT_ENABLED !== 'true') || (mode !== 'local' && mode !== 'test' && mode !== 'live')) return;
+  if (mode === 'live' && env.COMMERCE_LIVE_CONFIRMED !== 'true') return;
   const origin = baseUrl(env.APP_BASE_URL, mode === 'local');
   const db = baseUrl(env.COMMERCE_SUPABASE_URL, mode === 'local');
   const publicKey = env.COMMERCE_SUPABASE_PUBLISHABLE_KEY;
@@ -174,6 +177,7 @@ export async function rpc(config: Config, name: string, params: Json, fetcher: F
   switch (payload.code) {
     case '42501': throw new Failure(403, 'forbidden');
     case 'P0002': throw new Failure(404, 'not_found');
+    case 'P0101': throw new Failure(409, 'quote_changed');
     case 'P0003': throw new Failure(409, 'unavailable');
     case '23505': throw new Failure(409, 'request_conflict');
     case '22023':
@@ -211,23 +215,35 @@ export async function actor(request: Request, config: Config, fetcher: Fetch): P
   return id;
 }
 
-export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch = fetch) {
+export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch = fetch, enabled = true) {
   return (request: Request, context: Context = {}) => handle(async () => {
-    if (!config) return jsonResponse({ enabled: false });
+    if (!config) {
+      if (request.method === 'GET') return jsonResponse({ enabled: false });
+      throw new Failure(503, 'commercial_disabled');
+    }
     if (request.method === 'GET') return jsonResponse({
-      enabled: true, pickup: config.pricing.pickup, manual: config.pricing.delivery_cents !== undefined,
+      enabled, simulatedProvider: config.mode !== 'live', pickup: config.pricing.pickup, manual: config.pricing.delivery_cents !== undefined,
     });
     post(request, config);
-    await rate(config, context, 'checkout', 40, fetcher);
+
     const input = await body(request);
-    if (input.action !== 'quote' && input.action !== 'create' && input.action !== 'get') {
+    if (input.action === 'availability') {
+      if (!enabled) throw new Failure(503, 'commercial_disabled');
+      await rate(config, context, 'availability', 80, fetcher);
+      if (!Array.isArray(input.skus) || input.skus.length < 1 || input.skus.length > 100) throw new Failure(400, 'invalid_input');
+      const skus = input.skus.map((sku: unknown) => string(sku, /^[A-Z0-9][A-Z0-9-]{0,49}$/));
+      return jsonResponse(await rpc(config, 'commercial_availability', { p_skus: skus }, fetcher));
+    }
+    await rate(config, context, 'checkout', 40, fetcher);
+    if (input.action !== 'quote' && input.action !== 'get') {
       throw new Failure(400, 'invalid_input');
     }
+    if (input.action === 'quote' && !enabled) throw new Failure(503, 'commercial_disabled');
     const result = await rpc(config, 'commercial_guest', {
       p_action: input.action,
       p_token: input.action === 'quote' ? null : string(input.token, tokenPattern),
-      p_key: input.action === 'create' ? string(input.key, uuid) : null,
-      p_request: input.action === 'get' ? {} : checkoutInput(input, input.action === 'create'),
+      p_key: null,
+      p_request: input.action === 'get' ? {} : checkoutInput(input, false),
       p_config: config.pricing,
     }, fetcher);
     return jsonResponse(result);

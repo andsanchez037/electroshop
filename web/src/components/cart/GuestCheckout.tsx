@@ -1,0 +1,157 @@
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { cartSignature, formatCents } from '../../data/cart';
+import { cart, useCart } from '../../data/cart-store';
+import {
+  checkoutRequest, CheckoutError, checkoutSettings, currentCapability, forgetCapability, newCapability,
+  paymentRedirect, trackingPath, type Line, type Order, type Quote, type Settings,
+} from '../../data/checkout-client';
+import Checkout from './Checkout';
+import { EmptyCart } from './CartContent';
+
+export function OrderLines({ items }: { items: Line[] }) {
+  return <ul className="receipt-items" aria-label="Productos del pedido">{items.map(item => <li key={item.sku}>
+    <span>{item.quantity} × {item.name}<small>{item.sku}</small></span>
+    <strong>{formatCents(item.unit_cents * item.quantity)}</strong>
+  </li>)}</ul>;
+}
+
+const addressFields = [
+  { name: 'postal_code', label: 'Código postal', autocomplete: 'postal-code', limit: 5, pattern: '[0-9]{5}' },
+  { name: 'state', label: 'Estado', autocomplete: 'address-level1', limit: 100 },
+  { name: 'municipality', label: 'Municipio o ciudad', autocomplete: 'address-level2', limit: 100 },
+  { name: 'neighborhood', label: 'Colonia', autocomplete: 'address-level3', limit: 100 },
+  { name: 'street', label: 'Calle', autocomplete: 'address-line1', limit: 150 },
+  { name: 'exterior', label: 'Número exterior', autocomplete: 'off', limit: 30 },
+  { name: 'interior', label: 'Número interior (opcional)', autocomplete: 'off', limit: 30, optional: true },
+  { name: 'instructions', label: 'Instrucciones de entrega (opcional)', autocomplete: 'off', limit: 240, optional: true },
+];
+
+export function actionMessage(error: unknown) {
+  switch ((error as CheckoutError | undefined)?.code) {
+    case 'unavailable': return 'La selección ya no está disponible en esas cantidades. Revisa el carrito o consulta el estado de un pedido anterior.';
+    case 'invalid_input': return 'Revisa tus datos de contacto, la dirección y las cantidades.';
+    case 'quote_changed': return 'El importe cambió. Vuelve a cotizar y revisa el nuevo total antes de pagar.';
+    case 'payment_review': return 'Estamos verificando el acceso al pago. Conserva el enlace de seguimiento y vuelve a consultarlo antes de intentar otro pedido.';
+    case 'request_conflict': return 'Ya hay una solicitud con otros datos. Consulta el pedido existente antes de continuar.';
+    case 'commercial_disabled': return 'El checkout comercial está deshabilitado. El carrito se conserva.';
+    default: return 'No pudimos completar la consulta. Tu carrito se conserva. Intenta de nuevo.';
+  }
+}
+
+function GuestCheckout({ settings }: { settings: Settings }) {
+  const [method, setMethod] = useState(settings.pickup ? 'pickup' : 'manual');
+  const [review, setReview] = useState<{ signature: string; quote: Quote; method: string }>();
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState(currentCapability);
+  const pending = useRef(false);
+  const reviewTitle = useRef<HTMLHeadingElement>(null);
+  const { lines, ready } = useCart();
+  const signature = cartSignature(lines);
+  const current = review?.signature === signature && review.method === method ? review.quote : undefined;
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current) return;
+    pending.current = true;
+    const fields = new FormData(event.currentTarget);
+    setNotice('');
+    setBusy(true);
+    try {
+      cart.sync();
+      const items = cart.getSnapshot().lines;
+      const selection = cartSignature(items);
+      if (!current || selection !== signature) {
+        const quote = await checkoutRequest<Quote>('commercial-checkout', { action: 'quote', items, method });
+        setReview({ quote, signature: selection, method });
+        requestAnimationFrame(() => reviewTitle.current?.focus());
+        return;
+      }
+      if (draft && draft.cart !== selection) {
+        try {
+          await checkoutRequest<Order>('commercial-checkout', { action: 'get', token: draft.token });
+          setNotice('Tu carrito cambió. Abre el seguimiento del pedido anterior antes de crear otro.');
+          return;
+        } catch (error) {
+          if (!(error instanceof CheckoutError) || error.status !== 404) throw error;
+        }
+        forgetCapability();
+        setDraft(undefined);
+      }
+      const capability = draft?.cart === selection ? draft : newCapability(selection);
+      setDraft(capability);
+      const address = Object.fromEntries(addressFields.map(({ name }) => [name, fields.get(name)]));
+      const result = await checkoutRequest<{ redirect: string }>('crear-pago', {
+        action: 'start', token: capability.token, key: capability.key, items, method, total: current.total_cents,
+        name: fields.get('name'), email: fields.get('email'),
+        ...(method === 'manual' ? { phone: fields.get('phone'), address } : {}),
+      });
+      paymentRedirect(result.redirect);
+    } catch (error) {
+      if ((error as CheckoutError | undefined)?.code === 'quote_changed') setReview(undefined);
+      setNotice(actionMessage(error));
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (!ready) return <p role="status">Cargando carrito…</p>;
+  if (!lines.length) return <><EmptyCart />{draft && <p><a href={trackingPath(draft.token)}>Consultar pedido anterior</a></p>}</>;
+  return <>
+    {settings.simulatedProvider && <p className="notice">Proveedor simulado. Este entorno local no procesa cobros reales.</p>}
+    {notice && <p role="alert" className="notice">{notice}</p>}
+    <div className="shop-layout">
+      <form className="checkout-step shop-panel delivery-form" onSubmit={submit}>
+        <h2>Datos de contacto</h2>
+        <div className="delivery-fields">
+          <div><label htmlFor="guest-name">Nombre completo</label><input id="guest-name" name="name" required maxLength={120} autoComplete="name" /></div>
+          <div><label htmlFor="guest-email">Correo electrónico</label><input id="guest-email" name="email" type="email" required maxLength={254} autoComplete="email" /></div>
+        </div>
+        <fieldset className="delivery-methods"><legend>Entrega</legend>
+          {settings.pickup && <label><input type="radio" name="method" value="pickup" checked={method === 'pickup'} onChange={() => setMethod('pickup')} /> Recolección local</label>}
+          {settings.manual && <label><input type="radio" name="method" value="manual" checked={method === 'manual'} onChange={() => setMethod('manual')} /> Entrega manual</label>}
+        </fieldset>
+        {method === 'manual' && <fieldset className="guest-address"><legend>Dirección de entrega</legend>
+          <div className="delivery-fields">
+            <div><label htmlFor="guest-phone">Teléfono o WhatsApp</label><input id="guest-phone" name="phone" type="tel" required minLength={10} maxLength={40} autoComplete="tel" /></div>
+            {addressFields.map(field => <div key={field.name}>
+              <label htmlFor={'guest-' + field.name}>{field.label}</label>
+              <input id={'guest-' + field.name} name={field.name} required={!field.optional} maxLength={field.limit}
+                autoComplete={field.autocomplete} pattern={field.pattern} inputMode={field.pattern ? 'numeric' : undefined} />
+            </div>)}
+          </div>
+        </fieldset>}
+        <div className="shop-actions">
+          <a href="/carrito" className="button secondary">Editar carrito</a>
+          <button className="button" type="submit" disabled={busy}>
+            {busy ? 'Verificando…' : current ? 'Continuar al pago' : 'Cotizar pedido'}
+          </button>
+        </div>
+      </form>
+      <aside className="order-summary" aria-label="Resumen del pedido">
+        <h2 tabIndex={-1} ref={reviewTitle}>Resumen del pedido</h2>
+        {current ? <>
+          <OrderLines items={current.items} />
+          <dl><div><dt>Subtotal</dt><dd>{formatCents(current.subtotal_cents)}</dd></div>
+            <div><dt>Entrega</dt><dd>{formatCents(current.delivery_cents)}</dd></div>
+            <div className="order-total"><dt>Total MXN</dt><dd>{formatCents(current.total_cents)}</dd></div>
+          </dl><p className="shop-fine-print">Impuestos incluidos.</p>
+        </> : <p>Consulta el importe vigente de los productos y la entrega.</p>}
+        {draft && <p><a href={trackingPath(draft.token)}>Consultar pedido anterior</a></p>}
+      </aside>
+    </div>
+  </>;
+}
+
+export default function CheckoutEntry() {
+  const [settings, setSettings] = useState<Settings>();
+  useEffect(() => {
+    let active = true;
+    void checkoutSettings().then(result => { if (active) setSettings(result); });
+    return () => { active = false; };
+  }, []);
+  if (!settings) return <p role="status">Consultando opciones del pedido…</p>;
+  if (settings.enabled) return <GuestCheckout settings={settings} />;
+  return <><p className="notice checkout-notice">Simulación. No se realizará ningún cobro ni se registrará un pedido real.</p><Checkout /></>;
+}

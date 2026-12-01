@@ -8,6 +8,8 @@ CP-008 agrega ficha comercial, temas claro/oscuro/sistema y administración de f
 
 CP-009 incorpora pedidos privados, reserva transaccional e inventario verificable con Functions locales. El checkout conserva la simulación por defecto. [Arquitectura y pruebas](docs/CP009_HANDOFF.md)
 
+CP-010 agrega checkout invitado, pago alojado y seguimiento privado mediante enlace. La simulación se conserva sin habilitación comercial del servidor. Desde `web/`, ejecuta `node scripts/test-checkout-browser.mjs` para probar el flujo con Supabase local y un proveedor simulado. [Entrega](docs/CP010_HANDOFF.md) · [Configuración de Mercado Pago](docs/CP010_MERCADOPAGO_SETUP.md)
+
 ## Ejecutar en Windows / VS Code
 
 Requisitos: Node >=22.23.4 (verificado con 24.6.0), npm y Git. Abre la raíz del repositorio en VS Code:

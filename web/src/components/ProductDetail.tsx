@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { categories, loadProducts, normalize, formatPrice, type Product } from '../data/catalog';
+import { categories, normalize, formatPrice, stockLimit, type Product } from '../data/catalog';
+import { loadStoreProducts } from '../data/checkout-client';
 import ProductGallery from './ProductGallery';
 import ProductCard from './ProductCard';
 import { AddToCart } from './cart/CartControls';
 
-export default function ProductDetail({ loader = loadProducts }: { loader?: () => Promise<readonly Product[]> }) {
+export default function ProductDetail({ loader = loadStoreProducts }: { loader?: () => Promise<readonly Product[]> }) {
   const [items, setItems] = useState<readonly Product[]>();
   const [product, setProduct] = useState<Product>();
   const [error, setError] = useState(false);
@@ -33,6 +34,10 @@ export default function ProductDetail({ loader = loadProducts }: { loader?: () =
   const category = categories.find(item => item.id === product.category);
   const related = items.filter(item => item.category === product.category && item.sku !== product.sku).slice(0, 4);
 
+  const commercial = product.commercialStock !== undefined;
+  const reference = product.catalogStatus !== 'verified';
+  const stock = stockLimit(product);
+
   return <>
     <nav className="breadcrumb" aria-label="Ruta del producto">
       <a href="/">Inicio</a><a href="/catalogo">Catálogo</a>
@@ -50,9 +55,11 @@ export default function ProductDetail({ loader = loadProducts }: { loader?: () =
           {product.manufacturerModel && <div><dt>Modelo del fabricante</dt><dd>{product.manufacturerModel}</dd></div>}
         </dl>}
         <p className="detail-price">{formatPrice(product.price_cents)} <span>MXN</span></p>
-        <p className={`stock ${product.stock_demo ? '' : 'unavailable'}`}>{product.stock_demo ? `${product.stock_demo} unidades disponibles` : 'Agotado'}</p>
-        <p className="shop-fine-print">Precio y existencias de referencia.</p>
-        <div className="detail-purchase"><AddToCart key={product.sku} product={product} /></div>
+        <p className={`stock ${stock ? '' : 'unavailable'}`}>
+          {commercial && reference ? 'Ficha de referencia' : stock ? `${stock} unidades disponibles` : 'Agotado'}
+        </p>
+        {(!commercial || reference) && <p className="shop-fine-print">Precio y existencias de referencia.</p>}
+        {(!commercial || !reference) && <div className="detail-purchase"><AddToCart key={product.sku} product={product} /></div>}
         <section className="detail-description" aria-labelledby="product-description-title">
           <h2 id="product-description-title">Descripción</h2><p>{product.description}</p>
         </section>

@@ -34,7 +34,7 @@ function DrawerContents({ close, closeButton }: { close: () => void; closeButton
 
   return <>
     <div className="drawer-body">
-      <p className="shop-fine-print">Precios y existencias de referencia.</p>
+      <p className="shop-fine-print">{catalog.products.some(product => product.commercialStock !== undefined) ? 'Importes sujetos a confirmación al finalizar el pedido.' : 'Precios y existencias de referencia.'}</p>
       {memoryOnly && <p className="notice">El navegador bloquea el guardado del carrito.</p>}
       <p className="shop-announcement" role="status">{message}</p>
       {error && <p role="alert" className="notice">{error}</p>}

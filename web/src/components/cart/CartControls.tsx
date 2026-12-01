@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type SubmitEvent } from 'react';
-import type { Product } from '../../data/catalog';
+import { stockLimit, type Product } from '../../data/catalog';
 import { parseQuantity, validQuantity } from '../../data/cart';
 import { cart, useCart } from '../../data/cart-store';
 
@@ -20,7 +20,7 @@ export function AddToCart({ product, compact = false }: { product: Product; comp
   const pending = useRef(false);
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
-  const remaining = product.stock_demo - (lines.find(line => line.sku === product.sku)?.quantity ?? 0);
+  const remaining = stockLimit(product) - (lines.find(line => line.sku === product.sku)?.quantity ?? 0);
   async function add(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current || performance.now() - lastAdd.current < 350) return;
@@ -57,7 +57,7 @@ export function AddToCart({ product, compact = false }: { product: Product; comp
     </div>
     <div className="add-product-feedback" id={`${id}-message`} role="status">
       {feedback.error ?? (feedback.quantity ? `${feedback.quantity} ${feedback.quantity === 1 ? 'unidad agregada' : 'unidades agregadas'}.`
-        : product.stock_demo > 0 && remaining <= 0 ? 'Ya agregaste todas las unidades disponibles.' : '')}
+        : stockLimit(product) > 0 && remaining <= 0 ? 'Ya agregaste todas las unidades disponibles.' : '')}
       {feedback.quantity && memoryOnly && <p>El navegador bloquea el guardado. La selección puede perderse al salir.</p>}
     </div>
   </form>;

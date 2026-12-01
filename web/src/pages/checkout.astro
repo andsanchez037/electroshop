@@ -1,12 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Checkout from '../components/cart/Checkout';
+import CheckoutEntry from '../components/cart/GuestCheckout';
 ---
-<Layout title="Simular pedido" description="Revisa tu selección y simula una entrega o recolección sin generar pagos ni pedidos reales.">
+<Layout title="Finalizar pedido" description="Revisa tu selección y las opciones de pedido.">
   <section class="container section shop-page">
     <h1 class="page-title shop-title">Finalizar pedido</h1>
-    <p class="notice checkout-notice">Simulación. No se realizará ningún cobro ni se registrará un pedido real.</p>
-    <Checkout client:only="react"><p slot="fallback" role="status">Cargando el pedido…</p></Checkout>
-    <noscript><p class="notice">Activa JavaScript para simular el pedido.</p></noscript>
+    <CheckoutEntry client:only="react"><p slot="fallback" role="status">Cargando el pedido…</p></CheckoutEntry>
+    <noscript><p class="notice">Activa JavaScript para revisar el pedido.</p></noscript>
   </section>
 </Layout>

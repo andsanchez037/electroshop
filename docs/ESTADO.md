@@ -17,6 +17,7 @@ La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling
 | CP-007 | Publicado | Codex | Escaparate comercial en `d51227e`; smoke público aprobado |
 | CP-008 | Revisión local | Codex | Temas, ficha comercial y administración de fotografías |
 | CP-009 | Revisión local | Codex | Pedidos, inventario independiente y reservas |
+| CP-010 | Revisión local · BLOCKED_EXTERNAL para proveedor real | Codex | Checkout invitado y seguimiento |
 
 ## Bitácora (Codex debe agregar entradas sin borrar historial)
 
@@ -262,3 +263,8 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Pedidos, inventario físico, idempotencia y reservas en Supabase local. Functions de checkout, stock y vencimiento.
 - Check, lint, 104 Vitest, seed, build, smoke DEMO y 133 pgTAP aprobados. Prueba concurrente: una reserva para la última unidad.
 - Activación comercial deshabilitada. [Entrega y reproducción](CP009_HANDOFF.md) · [Continuidad](CP009_CHECKPOINT.md)
+
+### 2026-11-30 — CP-010 / PASS LOCAL
+- Checkout invitado, Functions de preferencia y webhook, estado privado y proyección de stock comercial.
+- Check, lint, 132 Vitest, build y smoke DEMO aprobados. 161 pgTAP locales, incluidos 28 de pagos.
+- Edge y axe verificaron cuatro flujos de invitado con Supabase local y proveedor simulado. 16 capturas separadas. Proveedor y Netlify alojados pendientes de validación. [Entrega](CP010_HANDOFF.md) · [Continuidad](CP010_CHECKPOINT.md)

@@ -43,7 +43,8 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    {(path.startsWith('/admin') || path.startsWith('/checkout') || path.startsWith('/carrito')) && <meta name="robots" content="noindex, nofollow" />}
+    {(path.startsWith('/admin') || path.startsWith('/checkout') || path.startsWith('/carrito') || path.startsWith('/pedido')) && <meta name="robots" content="noindex, nofollow" />}
+    {path.startsWith('/pedido') && <meta name="referrer" content="no-referrer" />}
     <meta name="theme-color" content="#F9F9F8" />
     <meta property="og:title" content={`${title} | Electro Shop`} />
     <meta property="og:description" content={description} />
@@ -90,7 +91,7 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
           <a href="/acerca">Acerca de Electro Shop</a>
           <a href="/admin">Administración</a>
         </nav>
-        <p class="footer-notice">Precios y existencias de referencia. Las compras aún no están habilitadas.</p>
+        <p class="footer-notice">El catálogo distingue las fichas de referencia de los productos verificados.</p>
       </div>
     </footer>
   </body>
