@@ -19,6 +19,8 @@ Para obtener el identificador de CP-011 desde Git ejecuta `git rev-parse refs/he
 La suite local prueba el proveedor con transacciones sintéticas. La validación real de Cloudinary heredada de CP-008 y la comprobación externa del contrato Mercado Pago y Netlify siguen **BLOCKED_EXTERNAL**. Todos los checkpoints comerciales quedan pendientes de revisión independiente. CP-012 y posteriores continúan en el plan.
 
 
+La revisión independiente posterior se atiende en un commit local adicional. [Handoff de correcciones y evidencia](CP011_CORRECTIONS_HANDOFF.md)
+
 ## Inventario versionado
 
 Los parches contienen el diff completo. Las capturas y el trabajo local previo quedan fuera de los commits.

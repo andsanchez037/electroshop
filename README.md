@@ -12,6 +12,8 @@ CP-010 agrega checkout invitado, pago alojado y seguimiento privado mediante enl
 
 CP-011 agrega a `/admin` resumen, inventario físico, pedidos, pagos y clientes. La preparación exige pago verificado y termina en listo para despacho. Para repetir el recorrido local con datos sintéticos, aplica las migraciones al Supabase local y ejecuta `node scripts/test-checkout-browser.mjs --admin` desde `web/`. [Entrega CP-011](docs/CP011_HANDOFF.md) · [Continuidad comercial](docs/CP011_COMMERCIAL_CHECKPOINT.md) · [Configuración externa](docs/COMMERCIAL_EXTERNAL_SETUP.md)
 
+La corrección de revisión de CP-009 a CP-011 añade comprobación de la preferencia y orden comercial, incidencias conciliables, límites consistentes de dirección y un enlace de seguimiento antes de ir al proveedor. [Handoff de correcciones](docs/CP011_CORRECTIONS_HANDOFF.md)
+
 ## Ejecutar en Windows / VS Code
 
 Requisitos: Node >=22.23.4 (verificado con 24.6.0), npm y Git. Abre la raíz del repositorio en VS Code:

@@ -66,7 +66,7 @@ export function useAdminWrite({ request, deny }: WorkspaceProps, refresh: () => 
   const pending = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  async function submit(payload: CommercialPayload, success: string, endpoint?: 'commercial-stock') {
+  async function submit(payload: CommercialPayload, success: string | ((result: unknown) => string), endpoint?: 'commercial-stock') {
     if (pending.current) return;
     pending.current = true;
     setBusy(true); setError(''); setNotice('');
@@ -74,9 +74,9 @@ export function useAdminWrite({ request, deny }: WorkspaceProps, refresh: () => 
     const operation = previous.current?.payload === signature ? previous.current.operation : crypto.randomUUID();
     previous.current = { payload: signature, operation };
     try {
-      await request({ ...payload, operation }, endpoint);
+      const { result } = await request({ ...payload, operation }, endpoint);
       previous.current = undefined;
-      if (alive.current) { refresh(); setNotice(success); }
+      if (alive.current) { refresh(); setNotice(typeof success === 'string' ? success : success(result)); }
     } catch (failure) {
       if (failure instanceof AdminAccessError) { if (alive.current) deny(); }
       else if (alive.current) setError(failure instanceof Error ? failure.message : 'La operación no se pudo completar.');

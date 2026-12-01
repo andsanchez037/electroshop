@@ -21,6 +21,9 @@ export interface Movement {
   id: string; actor: string | null; physical_delta: number; reserved_delta: number; physical_after: number;
   reserved_after: number; reason: string; created_at: string; reference: string | null;
 }
+export interface PaymentException {
+  reference: string; provider: string; provider_id: string; code: string; observed_at: string; resolved_at: string | null;
+}
 export interface VerifiedPayment {
   provider: string; provider_id: string; status: string; amount_cents: number; refunded_cents: number; currency: string;
   created_at: string; observed_at: string; reference?: string; exception_code?: string;

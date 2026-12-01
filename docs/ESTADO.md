@@ -275,3 +275,8 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Check, lint, 141 Vitest, seed, build, smoke DEMO y 205 pgTAP aprobados. Auditoría npm completa y de producción con cero alertas tras actualizaciones compatibles.
 - Edge y axe verificaron cuatro recorridos completos en ambas anchuras y temas, con Supabase local y proveedor simulado. Auth, aislamiento, medios simulados y limpieza local comprobados.
 - Mercado Pago, Cloudinary y Functions alojadas siguen pendientes de validación externa. [Entrega](CP011_HANDOFF.md) · [Continuidad comercial](CP011_COMMERCIAL_CHECKPOINT.md)
+
+### 2026-12-01 — Correcciones de revisión CP-009 a CP-011 / PASS LOCAL
+- Se verifica la orden comercial y su preferencia en el backend. Las discrepancias con vínculo verificable son duraderas y conciliables sin aprobar pagos ni asignar inventario.
+- Se alinearon límites de dirección, se expuso el enlace de seguimiento antes del proveedor y se retiraron índices duplicados de contacto.
+- Pasaron 151 Vitest, 252 pgTAP, concurrencia, navegadores con axe, regresión de medios, auditoría de dependencias y build. Mercado Pago y Netlify alojados conservan la validación externa pendiente. [Handoff de correcciones](CP011_CORRECTIONS_HANDOFF.md)

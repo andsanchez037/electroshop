@@ -26,8 +26,10 @@ const sql = (statement) => {
   if (result.status !== 0) throw new Error('Synthetic SQL failed; output withheld.');
   return result.stdout.trim();
 };
-const full = process.argv.length === 3 && process.argv[2] === '--admin';
-assert.ok(process.argv.length === 2 || full, 'Only the local --admin scenario is accepted');
+const flags = new Set(process.argv.slice(2));
+const full = flags.has('--admin');
+const screenshots = !flags.has('--no-screenshots');
+assert.ok([...flags].every(flag => ['--admin','--no-screenshots'].includes(flag)), 'Only local browser scenarios are accepted');
 const docker = run('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
 assert.ok(isLocalDocker(process.env.DOCKER_HOST || docker.stdout?.trim() || ''));
 assert.equal(run('docker', ['inspect', '--format', '{{ index .Config.Labels "com.supabase.cli.project" }}', 'supabase_db_electroshop-local']).stdout.trim(), 'electroshop-local');
@@ -71,7 +73,8 @@ const checkoutRuntime = {
     async payment(id) {
       const payment = observations.get(id);
       if (!payment) throw new Error('Unknown mock payment');
-      return payment;
+      const attempt = preferenceOrders.get(payment.reference);
+      return { preference: attempt?.id ?? null, merchantReference: payment.reference, merchantOrder: id, currency: 'MXN', ...payment };
     },
     redirect(url) { assert.equal(url, site + '/pedido/?status=approved'); return url; },
   },
@@ -158,16 +161,29 @@ try {
     assert.equal(denied.status, 401);
   }
   const dest = resolve(repo, full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
-  mkdirSync(dest, { recursive: true });
+  if (screenshots) mkdirSync(dest, { recursive: true });
   const evidence = async (page, pageName, width, theme) => {
     assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), pageName);
     await page.addScriptTag({ content: axe.source });
     const issues = await page.evaluate(async () => (await globalThis.axe.run()).violations.map((v) => v.id));
     assert.deepEqual(issues, [], pageName + ' accessibility');
-    await page.screenshot({ path: join(dest, [pageName, width, theme].join('-') + '.png'), fullPage: true });
+    if (screenshots) await page.screenshot({ path: join(dest, [pageName, width, theme].join('-') + '.png'), fullPage: true });
   };
   for (const [width, theme] of [[360, 'light'], [360, 'dark'], [1440, 'light'], [1440, 'dark']]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const blockedStorage = width === 360 && theme === 'dark';
+    if (blockedStorage) await context.addInitScript(() => {
+      for (const method of ['getItem','setItem']) {
+        const original = globalThis.Storage.prototype[method];
+        globalThis.Storage.prototype[method] = function(key, ...args) {
+          if (this === globalThis.sessionStorage && ['electroshop-checkout','electroshop-tracking'].includes(key)) {
+            throw new globalThis.DOMException('Synthetic blocked storage', 'SecurityError');
+          }
+          return original.call(this, key, ...args);
+        };
+      }
+      Object.defineProperty(globalThis.navigator, 'clipboard', { value: undefined });
+    });
     const errors = [];
     await context.addInitScript((preference) => globalThis.localStorage.setItem('electroshop-theme', preference), theme);
     await context.route('**/*', route => {
@@ -195,11 +211,46 @@ try {
         ['Municipio o ciudad','Municipio'], ['Colonia','Colonia'], ['Calle','Calle de prueba'], ['Número exterior','12']]) {
         await page.getByLabel(label, { exact: true }).fill(value);
       }
+      for (const [label, limit, original] of [['Calle',120,'Calle de prueba'], ['Número exterior',20,'12'],
+        ['Número interior (opcional)',20,''], ['Instrucciones de entrega (opcional)',200,'']]) {
+        const field = page.getByLabel(label, { exact: true });
+        await field.fill('á'.repeat(limit + 1));
+        assert.equal(await field.evaluate(input => input.checkValidity()), false);
+        await field.fill('á'.repeat(limit));
+        assert.equal(await field.evaluate(input => input.checkValidity()), true);
+        await field.fill(original);
+      }
     }
     await page.getByRole('button', { name: 'Cotizar pedido' }).click();
-    await page.getByRole('button', { name: 'Continuar al pago' }).waitFor();
+    await page.getByRole('button', { name: 'Preparar pago' }).waitFor();
     await evidence(page, 'checkout', width, theme);
-    await page.getByRole('button', { name: 'Continuar al pago' }).click();
+    const beforePreference = preferenceOrders.size;
+    await page.getByRole('button', { name: 'Preparar pago' }).click();
+    await page.getByRole('heading', { name: 'Tu pedido está reservado' }).waitFor();
+    assert.ok(page.url().includes('/checkout'));
+    const savedPath = await page.getByRole('link', { name: 'Abrir enlace seguro de seguimiento' }).getAttribute('href');
+    assert.ok(new RegExp('^/pedido/#[a-f0-9]{64}$').test(savedPath), 'Tracking link uses a private fragment');
+    assert.equal(await page.locator('meta[name="referrer"]').getAttribute('content'), 'no-referrer');
+    if (blockedStorage) {
+      await page.getByRole('button', { name: 'Copiar enlace', exact: true }).click();
+      assert.ok(await page.getByLabel('Enlace del pedido').inputValue() === site + savedPath, 'Clipboard fallback makes the link copyable');
+    }
+    await page.getByRole('button', { name: 'Ir al proveedor de pago' }).click();
+    if (blockedStorage) {
+      await page.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
+      await page.goto(site + savedPath);
+      await page.getByRole('heading', { name: 'Verificación de pago pendiente' }).waitFor();
+      assert.ok(page.url().includes('#'), 'Blocked storage retains the fragment only in the browser');
+      await page.reload();
+    } else {
+      await page.getByRole('heading', { name: 'Verificación de pago pendiente' }).waitFor();
+      await page.reload();
+      await Promise.all([
+        page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+        page.getByRole('button', { name: 'Volver al pago' }).click(),
+      ]);
+    }
+    assert.equal(preferenceOrders.size, beforePreference + 1);
     stage = 'verification pending';
     await page.getByRole('heading', { name: 'Verificación de pago pendiente' }).waitFor();
     assert.ok(!page.url().includes('approved'));
@@ -209,25 +260,42 @@ try {
     const last = [...preferenceOrders.values()].at(-1).order;
     const id = String(10000000000 + Number.parseInt(tag.slice(0, 8), 16) + observations.size);
     observations.set(id, { id, reference: last.reference, cents: last.total_cents, refund: 0, state: 'approved', observed: new Date().toISOString() });
-    const notify = paymentNotification(id);
     stage = 'verified webhook';
+    const correct = observations.get(id);
     if (full) {
-      const correct = observations.get(id);
       observations.set(id, { ...correct, cents: correct.cents + 1 });
-      assert.equal((await notify()).status, 400);
-      observations.set(id, correct);
+      const invalid = paymentNotification(id);
+      assert.equal((await invalid()).status, 200);
+      assert.equal((await invalid()).status, 200);
+      assert.equal(sql("select count(*) from electroshop_private.payment_exceptions where provider_id='" + id + "' and resolved_at is null;"), '1');
+      await page.getByRole('button', { name: 'Actualizar estado' }).click();
+      await page.getByRole('heading', { name: 'Verificación de pago pendiente' }).waitFor();
+      observations.set(id, { ...correct, observed: new Date().toISOString() });
     }
-    assert.equal((await notify()).status, 200);
-    assert.equal((await notify()).status, 200);
+    if (full && width === 360 && theme === 'light') {
+      const reviewer = await context.newPage();
+      await fixture.login(reviewer, site);
+      await reviewer.getByRole('navigation', { name: 'Navegación administrativa' }).getByRole('button', { name: 'Pagos' }).click();
+      await reviewer.getByRole('table', { name: 'Incidencias de pago' }).getByText('Importe distinto al total del pedido').waitFor();
+      await reviewer.getByRole('table', { name: 'Incidencias de pago' }).getByRole('button', { name: last.reference }).click();
+      await reviewer.getByLabel('ID de pago de proveedor').fill(id);
+      await reviewer.getByRole('button', { name: 'Consultar y conciliar' }).click();
+      await reviewer.getByRole('table', { name: 'Incidencias de pago' }).getByText('Conciliada', { exact: true }).waitFor();
+      await reviewer.close();
+    } else {
+      const notify = paymentNotification(id);
+      assert.equal((await notify()).status, 200);
+      assert.equal((await notify()).status, 200);
+    }
     await page.getByRole('button', { name: 'Actualizar estado' }).click();
     await page.getByRole('heading', { name: 'Pago confirmado' }).waitFor();
-    await page.waitForFunction(() => globalThis.localStorage.getItem('electroshop-cart') === null);
+    if (!blockedStorage) await page.waitForFunction(() => globalThis.localStorage.getItem('electroshop-cart') === null);
     await evidence(page, 'seguimiento', width, theme);
-    const tracking = await page.getByRole('link', { name: 'Enlace seguro de seguimiento' }).getAttribute('href');
+    const tracking = await page.getByRole('link', { name: 'Abrir enlace seguro de seguimiento' }).getAttribute('href');
     const guest = await context.newPage();
     await guest.goto(site + tracking);
     await guest.getByRole('heading', { name: 'Pago confirmado' }).waitFor();
-    assert.ok(!guest.url().includes('#'));
+    assert.equal(guest.url().includes('#'), blockedStorage);
     assert.equal(await guest.getByText('buyer@example.invalid').count(), 0);
     if (full) {
       stage = 'admin reviews the order and prepares dispatch ' + width + ' ' + theme;
@@ -306,9 +374,9 @@ try {
     await lastAdmin.getByRole('navigation', { name: 'Navegación administrativa' }).getByRole('button', { name: 'Resumen' }).click();
     await lastAdmin.getByRole('heading', { name: 'Acceso no autorizado' }).waitFor();
     globalThis.console.log('PASS: Local failure flows covered invalid checkout, insufficient stock, rejection, expiry, late and conflicting approvals, cancellation and revocation.');
-    globalThis.console.log('PASS: Authorized admin created the verified product and stock, reviewed four orders and advanced them to ready for dispatch. Concurrent stock edits, private reads, role revocation, failed reconciliation and synthetic refund passed. 36 screenshots.');
+    globalThis.console.log('PASS: Authorized admin created the verified product and stock, reviewed four orders and advanced them to ready for dispatch. Concurrent stock edits, private reads, role revocation, failed reconciliation and synthetic refund passed. Tracking recovery, exception reconciliation and axe passed.');
   }
-  globalThis.console.log('PASS: Four local browser flows across desktop/mobile and light/dark. Verified synthetic webhooks, stock allocations, cart timing, guest privacy and axe. 16 screenshots.');
+  globalThis.console.log('PASS: Four local browser flows across desktop/mobile and light/dark. Verified synthetic webhooks, stock allocations, cart timing, guest privacy and axe. Tracking link recovery and repeated payment resume verified.');
 } catch (error) {
   globalThis.console.error('Commercial smoke failed at ' + stage + '.');
   throw error;
@@ -318,8 +386,8 @@ try {
   product = sql("select id from public.products where sku='" + sku + "';") || product;
   const orderKeys = "select order_id as id from electroshop_private.order_items where product_id='" + product + "'";
   const orderIds = sql('select id from (' + orderKeys + ') matched;').split(/\r?\n/).filter(Boolean);
-  sql('begin; delete from electroshop_private.payment_events where provider=\'mock\' and provider_id in (select provider_id from electroshop_private.payments where order_id in (' + orderKeys + '));' +
-    ['payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
+  sql('begin; delete from electroshop_private.payment_events where provider=\'mock\' and provider_id in (select provider_id from electroshop_private.payments where order_id in (' + orderKeys + ') union select provider_id from electroshop_private.payment_exceptions where order_id in (' + orderKeys + '));' +
+    ['payment_exceptions','payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
       .map((table) => 'delete from electroshop_private.' + table + ' where order_id in (' + orderKeys + ');').join('') +
     'delete from electroshop_private.orders where id::text in (' +
     orderIds.map((id) => "'" + id + "'").concat("''").join(',') + "); delete from electroshop_private.inventory_movements where product_id='" +

@@ -106,3 +106,6 @@ html:has(.cart-drawer[open]) { overflow: hidden; }
 .tracking-panel { max-inline-size: 48rem; }
 
 .order-summary .receipt-items small { display: block; }
+
+.tracking-share { margin-block: 1rem; overflow-wrap: anywhere; }
+.tracking-share input { display: block; inline-size: 100%; }

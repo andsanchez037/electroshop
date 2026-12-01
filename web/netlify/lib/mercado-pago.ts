@@ -15,7 +15,8 @@ export interface Order {
   items: Line[];
 }
 export interface Observation {
-  id: string; reference: string; cents: number; refund: number; state: string; observed: string;
+  id: string; reference: string | null; merchantReference: string | null; preference: string | null;
+  merchantOrder: string | null; currency: string | null; cents: number | null; refund: number | null; state: string; observed: string;
 }
 export interface PaymentProvider {
   name: 'mock' | 'mercadopago';
@@ -92,6 +93,33 @@ export function createMercadoPago(config: Config, credentials: ProviderConfig, f
       return record(await result.json());
     } catch { throw new Failure(503, 'provider_unavailable'); }
   };
+  const safeId = (value: unknown): string | null => {
+    try { return identifier(value); } catch { return null; }
+  };
+  const safeReference = (value: unknown) => typeof value === 'string' && referencePattern.test(value) ? value : null;
+  const amountOrNull = (value: unknown): number | null => {
+    try { return cents(value); } catch { return null; }
+  };
+
+  async function merchantLink(payment: Json, id: string, reference: string | null) {
+    // Search is only a fallback for a missing order ID. Only the canonical GET can prove membership.
+    let orderId = safeId((payment.order as Json | undefined)?.id);
+    if (!orderId && reference) {
+      const search = await api('/merchant_orders/search?limit=2&external_reference=' + encodeURIComponent(reference));
+      if (search.total === 1 && Array.isArray(search.elements) && search.elements.length === 1) {
+        orderId = safeId(record(search.elements[0]).id);
+      }
+    }
+    const absent = { preference: null, merchantReference: null, merchantOrder: null };
+    if (!orderId) return absent;
+    const order = await api('/merchant_orders/' + orderId);
+    if (safeId(order.id) !== orderId || safeId((order.collector as Json | undefined)?.id) !== credentials.merchant
+      || !Array.isArray(order.payments)
+      || !order.payments.some((member: Json) => member && safeId(member.id) === id)
+      || typeof order.preference_id !== 'string' || !preferencePattern.test(order.preference_id)) return absent;
+    return { preference: order.preference_id, merchantReference: safeReference(order.external_reference), merchantOrder: orderId };
+  }
+
   const returnUrl = config.origin + '/pedido/';
   const redirect = (source: string, preferenceId?: string) => {
     let url: URL;
@@ -153,22 +181,21 @@ export function createMercadoPago(config: Config, credentials: ProviderConfig, f
     async payment(id) {
       const result = await api('/v1/payments/' + string(id, paymentIdPattern));
       if (identifier(result.id) !== id || identifier(result.collector_id) !== credentials.merchant
-        || result.currency_id !== mxn || result.live_mode !== credentials.live) throw new Failure(502, 'provider_mismatch');
-      const amount = cents(result.transaction_amount);
-      const refund = cents(result.transaction_amount_refunded);
-      if (amount <= 0 || refund > amount || (result.status === 'refunded' && refund !== amount)) {
-        throw new Failure(502, 'provider_mismatch');
-      }
+        || result.live_mode !== credentials.live) throw new Failure(502, 'provider_mismatch');
+      const reference = safeReference(result.external_reference);
+      const currency = typeof result.currency_id === 'string' && /^[A-Z]{3}$/.test(result.currency_id) ? result.currency_id : null;
+      const amount = amountOrNull(result.transaction_amount);
+      const refund = amountOrNull(result.transaction_amount_refunded);
       let state = 'unknown';
       switch (result.status) {
-        case 'approved': state = refund === 0 ? 'approved' : refund === amount ? 'refunded' : 'partially_refunded'; break;
+        case 'approved': state = refund === 0 || refund === null ? 'approved' : refund === amount ? 'refunded' : 'partially_refunded'; break;
         case 'pending': case 'in_process': case 'rejected': case 'cancelled': case 'refunded': case 'charged_back':
           state = result.status; break;
         case 'authorized': state = 'in_process'; break;
         case 'in_mediation': state = 'disputed'; break;
       }
       return {
-        id, reference: string(result.external_reference, referencePattern),
+        id, reference, currency, ...await merchantLink(result, id, reference),
         cents: amount, refund, state, observed: iso(result.date_last_updated),
       };
     },

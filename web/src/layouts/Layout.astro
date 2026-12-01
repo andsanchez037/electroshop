@@ -44,7 +44,7 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     {(path.startsWith('/admin') || path.startsWith('/checkout') || path.startsWith('/carrito') || path.startsWith('/pedido')) && <meta name="robots" content="noindex, nofollow" />}
-    {path.startsWith('/pedido') && <meta name="referrer" content="no-referrer" />}
+    {(path.startsWith('/pedido') || path.startsWith('/checkout')) && <meta name="referrer" content="no-referrer" />}
     <meta name="theme-color" content="#F9F9F8" />
     <meta property="og:title" content={`${title} | Electro Shop`} />
     <meta property="og:description" content={description} />

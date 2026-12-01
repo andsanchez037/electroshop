@@ -1,3 +1,5 @@
+import { addressLength, addressLimits } from '../../src/data/checkout-address.ts';
+
 export type Env = Record<string, string | undefined>;
 export interface Context { ip?: string }
 export type Json = Record<string, unknown>;
@@ -131,7 +133,7 @@ export function integer(value: unknown, min: number, max: number): number {
 export function field(value: unknown, max: number, optional = false): string | undefined {
   if (optional && (value === '' || value == null)) return undefined;
   // eslint-disable-next-line no-control-regex -- Reject control bytes in shipping and contact fields.
-  if (typeof value !== 'string' || /[\x00-\x1f\x7f]/.test(value) || !value.trim() || value.trim().length > max) {
+  if (typeof value !== 'string' || /[\x00-\x1f\x7f]/.test(value) || !value.trim() || addressLength(value) > max) {
     throw new Failure(400, 'invalid_input');
   }
   return value.trim();
@@ -158,10 +160,10 @@ export function checkoutInput(input: Json, create: boolean) {
     ...selection, name, email, phone,
     address: {
       postal_code: string(address.postal_code, /^\d{5}$/),
-      state: field(address.state, 100), municipality: field(address.municipality, 100),
-      neighborhood: field(address.neighborhood, 100), street: field(address.street, 150),
-      exterior: field(address.exterior, 30), interior: field(address.interior, 30, true),
-      instructions: field(address.instructions, 240, true),
+      state: field(address.state, addressLimits.state), municipality: field(address.municipality, addressLimits.municipality),
+      neighborhood: field(address.neighborhood, addressLimits.neighborhood), street: field(address.street, addressLimits.street),
+      exterior: field(address.exterior, addressLimits.exterior), interior: field(address.interior, addressLimits.interior, true),
+      instructions: field(address.instructions, addressLimits.instructions, true),
     },
   };
 }
@@ -177,6 +179,7 @@ export async function rpc(config: Config, name: string, params: Json, fetcher: F
   switch (payload.code) {
     case '42501': throw new Failure(403, 'forbidden');
     case 'P0002': throw new Failure(404, 'not_found');
+    case 'P0102': throw new Failure(409, 'payment_exception_open');
     case 'P0101': throw new Failure(409, 'quote_changed');
     case 'P0003': throw new Failure(409, 'unavailable');
     case '23505': throw new Failure(409, 'request_conflict');

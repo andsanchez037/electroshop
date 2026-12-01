@@ -27,7 +27,7 @@ const authenticated = () => vi.fn<typeof fetch>().mockResolvedValueOnce(json(tru
 const runtime = (): PaymentRuntime => ({
   config, webhookSecret: 'fixture unused for administration', enabled: false,
   provider: { name: 'mock', create: vi.fn(), recover: vi.fn(), redirect: vi.fn(),
-    payment: vi.fn().mockResolvedValue({ id: '83', reference, state: 'approved', cents: 125, refund: 0, observed: '2026-11-30T15:00:00Z' }) },
+    payment: vi.fn().mockResolvedValue({ id: '83', reference, merchantReference: reference, preference: 'fixture-pref', merchantOrder: '8', currency: 'MXN', state: 'approved', cents: 125, refund: 0, observed: '2026-11-30T15:00:00Z' }) },
 });
 
 describe('authorized commercial administration', () => {
@@ -63,7 +63,7 @@ describe('authorized commercial administration', () => {
     expect(provider.provider.payment).toHaveBeenCalledExactlyOnceWith('83');
     expect(match(fetcher, 2)).toMatchObject({ p_actor: actor, p_action: 'reconcile_claim', p_reference: reference, p_operation: operation });
     expect(match(fetcher, 3)).toMatchObject({
-      p_actor: actor, p_operation: operation, p_result: { reference, payment: '83', status: 'approved', cents: 125 },
+      p_actor: actor, p_operation: operation, p_result: { reference, payment: '83', status: 'approved', cents: 125, preference: 'fixture-pref', merchant_order: '8' },
     });
   });
   it('records provider unavailability without inventing a payment state', async () => {

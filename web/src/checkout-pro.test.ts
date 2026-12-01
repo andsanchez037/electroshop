@@ -24,7 +24,7 @@ const fixtures = {
 const option = { id: 'Synthetic-Pref-1', url: origin + '/pedido/' };
 const ready = { state: 'ready', create: false, order, preference_id: option.id, checkout_url: option.url };
 const observation: Observation = {
-  id: '93', reference: order.reference, cents: 325, refund: 0, state: 'approved', observed: '2027-01-01T13:01:00.000Z',
+  id: '93', reference: order.reference, merchantReference: order.reference, preference: option.id, merchantOrder: '8', currency: 'MXN', cents: 325, refund: 0, state: 'approved', observed: '2027-01-01T13:01:00.000Z',
 };
 const respond = (value: unknown) => Response.json(value);
 const post = (path: string, value: unknown, headers: HeadersInit = {}) => new Request(origin + path, {
@@ -109,7 +109,19 @@ describe('trusted Checkout Pro Functions', () => {
     expect(payment).toHaveBeenCalledExactlyOnceWith('93');
     expect(JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body))).toMatchObject({
       p_cents: 325, p_currency: 'MXN', p_payment: '93', p_status: 'approved', p_reference: order.reference,
+      p_preference: option.id, p_merchant_order: '8', p_merchant_reference: order.reference,
     });
+  });
+  it('acknowledges a discrepancy only after the sanitized exception has been committed', async () => {
+    payment.mockResolvedValueOnce({ ...observation, currency: 'USD', cents: 324 });
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond(false)).mockResolvedValueOnce(respond('exception'));
+    const result = await createWebhookHandler(runtime, fetcher, () => receivedAt)(await signed());
+    expect(result.status).toBe(200);
+    expect(JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body))).toMatchObject({ p_currency: 'USD', p_cents: 324 });
+  });
+  it('leaves an unassociated observation unacknowledged for retry', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond(false)).mockResolvedValueOnce(respond('unassociated'));
+    expect((await createWebhookHandler(runtime, fetcher, () => receivedAt)(await signed())).status).toBe(503);
   });
   it('rejects forged signatures and body IDs without calling the provider', async () => {
     const fetcher = vi.fn<typeof fetch>();
@@ -139,21 +151,52 @@ describe('Mercado Pago HTTP adapter with synthetic transport', () => {
   const site = 'https://store.example.invalid';
   const providerEnv = { live: false, accessToken: 'synthetic-unused', secret, merchant: '22' };
   const sample = {
-    id: 93, collector_id: 22, currency_id: 'MXN', external_reference: order.reference, live_mode: false,
+    id: 93, order: { id: 8, type: 'mercadopago' }, collector_id: 22, currency_id: 'MXN', external_reference: order.reference, live_mode: false,
     transaction_amount: 3.25, transaction_amount_refunded: 0, status: 'approved', date_last_updated: observation.observed,
   };
+  const merchantOrder = { id: 8, collector: { id: 22 }, payments: [{ id: 93 }], preference_id: option.id, external_reference: order.reference };
   it.each([
     ['pending', 0, 'pending'], ['approved', 1.25, 'partially_refunded'], ['refunded', 3.25, 'refunded'],
     ['in_mediation', 0, 'disputed'], ['charged_back', 0, 'charged_back'], ['rejected', 0, 'rejected'],
   ])('normalizes the verified status %s', async (status, transaction_amount_refunded, expected) => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond({ ...sample, status, transaction_amount_refunded }));
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond({ ...sample, status, transaction_amount_refunded }))
+      .mockResolvedValueOnce(respond(merchantOrder));
     const result = await createMercadoPago({ ...config, origin: site }, providerEnv, fetcher).payment('93');
     expect(result.state).toBe(expected);
   });
-  it.each([{ collector_id: 23 }, { currency_id: 'USD' }, { id: 94 }, { live_mode: true }, { external_reference: 'invalid' },
-    { transaction_amount: 0.001 }])('rejects inconsistent provider payments %j', async (extra) => {
+  it.each([{ collector_id: 23 }, { id: 94 }, { live_mode: true }])('rejects another merchant, environment or payment %j', async (extra) => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond({ ...sample, ...extra }));
     await expect(createMercadoPago({ ...config, origin: site }, providerEnv, fetcher).payment('93')).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it('preserves sanitized financial deviations for the anchored database check', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(respond({ ...sample, currency_id: 'USD', external_reference: 'raw private text', transaction_amount: 0.001 }))
+      .mockResolvedValueOnce(respond(merchantOrder));
+    expect(await createMercadoPago({ ...config, origin: site }, providerEnv, fetcher).payment('93'))
+      .toMatchObject({ currency: 'USD', reference: null, cents: null, merchantReference: order.reference, preference: option.id });
+    expect(fetcher.mock.calls[1]?.[0]).toBe('https://api.mercadopago.com/merchant_orders/8');
+  });
+  it.each([{ payments: [{ id: 94 }] }, { collector: { id: 23 } }, { id: 9 }])(
+    'withholds association when the canonical merchant order conflicts %j', async (bad) => {
+      const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond(sample)).mockResolvedValueOnce(respond({ ...merchantOrder, ...bad }));
+      expect(await createMercadoPago({ ...config, origin: site }, providerEnv, fetcher).payment('93'))
+        .toMatchObject({ preference: null, merchantOrder: null });
+    },
+  );
+  it('verifies a unique search result with a separate canonical merchant order GET', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond({ ...sample, order: null }))
+      .mockResolvedValueOnce(respond({ elements: [{ id: 8 }], total: 1 })).mockResolvedValueOnce(respond(merchantOrder));
+    expect(await createMercadoPago({ ...config, origin: site }, providerEnv, fetcher).payment('93'))
+      .toMatchObject({ preference: option.id, merchantOrder: '8' });
+    expect(fetcher.mock.calls[1]?.[0]).toContain('/merchant_orders/search?limit=2&external_reference=');
+  });
+  it('does not infer a preference from ambiguous merchant order search results', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond({ ...sample, order: null }))
+      .mockResolvedValueOnce(respond({ elements: [{ id: 8 }, { id: 9 }], total: 2 }));
+    expect(await createMercadoPago({ ...config, origin: site }, providerEnv, fetcher).payment('93'))
+      .toMatchObject({ preference: null, merchantOrder: null });
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
   it('sends server amounts and verified callback URLs and rejects an unrelated redirect host', async () => {
     const preference = {

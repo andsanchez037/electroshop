@@ -18,7 +18,8 @@ declare input jsonb:='{"method":"pickup","name":"Synthetic Buyer","email":"buyer
  idem uuid:=('e5555555-5555-4555-8555-'||lpad(i::text,12,'0'))::uuid;
 begin
   if with_provider then
-    return public.checkout_pro_attempt('claim',pg_temp.token(i),idem,input,config,125,'mock','local',null,null)#>>'{order,reference}';
+    perform public.checkout_pro_attempt('claim',pg_temp.token(i),idem,input,config,125,'mock','local',null,null);
+    return public.checkout_pro_attempt('ready',pg_temp.token(i),null,null,null,null,'mock','local','qa11-pref-'||i,'http://127.0.0.1/pedido/')#>>'{order,reference}';
   end if;
   return public.commercial_guest('create',pg_temp.token(i),idem,input,config)->>'reference';
 end $$;
@@ -92,7 +93,7 @@ select is(pg_temp.reconcile(9,null),'failed','Provider failure is recorded');
 select throws_ok($$select pg_temp.reconcile(9,'{}',false)$$,'42501',null::text,'Reconciliation completion rechecks admin membership');
 select throws_ok($$select pg_temp.reconcile(9,jsonb_build_object('payment','92','reference',pg_temp.ref(1)))$$,'23514',null::text,'Different provider ID cannot be reconciled');
 select is(pg_temp.reconcile(9,jsonb_build_object('payment','91','reference',pg_temp.ref(1),'environment','local',
-  'provider','mock','status','refunded','cents',125,'refund',125,'observed',clock_timestamp())),'recorded','Provider-confirmed refund settles reconciliation');
+  'provider','mock','preference','qa11-pref-1','merchant_order','111','merchant_reference',pg_temp.ref(1),'currency','MXN','status','refunded','cents',125,'refund',125,'observed',clock_timestamp())),'recorded','Provider-confirmed refund settles reconciliation');
 select is(pg_temp.reconcile(9,null),'duplicate','Reconciliation cannot settle twice');
 select is(pg_temp.read_admin('overview')->>'net','0','Verified net subtracts recorded refund');
 select is(pg_temp.read_admin('overview','{"start":"2000-01-01","end":"2000-01-02"}')->>'orders','0','UTC date filters exclude outside orders');

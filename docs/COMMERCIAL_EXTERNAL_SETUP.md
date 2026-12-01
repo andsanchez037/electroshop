@@ -14,6 +14,7 @@ Aplica primero las migraciones de catálogo, RLS y Auth previas. Aplica después
 | CP-009 | `20261201060824_commercial_orders.sql`, `20261201061520_commercial_reservation_batches.sql`, `20261201061731_commercial_inventory_audit_idempotency.sql` |
 | CP-010 | `20261201062131_checkout_pro_attempts.sql` |
 | CP-011 | `20261201063708_commercial_administration.sql` |
+| Revisión CP-009–011 | `20261201145926_commercial_review_corrections.sql` |
 
 | Function | Frontera |
 | --- | --- |
@@ -41,7 +42,7 @@ Usa `web/netlify/commerce.env.example` como inventario de claves. Mantén las va
 
 1. Revisa de forma independiente cada commit y parche. Aplica la secuencia en un Supabase de prueba aislado. Configura Netlify de prueba con checkout deshabilitado y valida dominio exacto, Functions y catálogo.
 2. Autoriza personal de operación, especificaciones, fotografías, precios con impuestos incluidos, stock contado, tarifas habilitadas y disponibilidad. Las 16 referencias conservan su clasificación y no se convierten en stock.
-3. Ejecuta compras de prueba y el simulador oficial de webhooks. Verifica respuesta de firma, recuperación del pago, estados de error, callbacks, reserva, tracking, conciliación y privacidad. Valida también la carga autorizada de fotos y la caducidad programada con su secreto.
+3. Ejecuta compras de prueba y el simulador oficial de webhooks. Verifica respuesta de firma, recuperación del pago, estados de error, callbacks, reserva, tracking, conciliación y privacidad. Comprueba el vínculo entre pago, orden comercial y preferencia de Checkout Pro con credenciales de prueba autorizadas. Valida también la carga autorizada de fotos y la caducidad programada con su secreto.
 4. Revisa avisos, políticas, soporte, retención y respaldo. Configura el entorno live y la cuenta del comercio cuando haya autorización y una ventana de puesta en marcha. Mantén `COMMERCIAL_CHECKOUT_ENABLED=false` hasta terminar la verificación de la infraestructura y recibir aprobación de activación.
 5. Tras una habilitación futura, verificación supervisada de estados, inventario, atención al cliente y registros del proveedor. Los accesos de producción y las pruebas con proveedores reales siguen **BLOCKED_EXTERNAL** en esta entrega.
 

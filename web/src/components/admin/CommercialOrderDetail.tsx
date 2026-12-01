@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { payLabels, shipLabels, type AdminOrder } from '../../data/admin-commerce';
+import { payLabels, shipLabels, type AdminOrder, type PaymentException } from '../../data/admin-commerce';
 import {
   CommercialError, displayDate, mxn, Pages, PaymentTable, SaleTable, useAdminWrite, useCommercial, WriteMessages,
   type WorkspaceProps,
 } from './CommercialCommon';
+import { PaymentExceptionTable } from './PaymentExceptions';
 
 const exceptions: Record<string, string> = {
   reservation_expired: 'Reserva vencida', payment_rejected: 'Pago rechazado', payment_cancelled: 'Pago cancelado',
@@ -16,16 +17,16 @@ const historyLabels: Record<string, string> = {
   order_created: 'Pedido creado', reservation_expired: 'Reserva vencida', payment_observed: 'Pago verificado',
   prepare: 'Inicio de preparación', ready_dispatch: 'Listo para despacho', cancel: 'Cancelado por administración',
   flag_review: 'Enviado a revisión', note: 'Nota operativa', refund_request: 'Solicitud interna de revisión de reembolso',
-  reconcile_claim: 'Conciliación solicitada', reconciled: 'Conciliación verificada', reconciliation_failed: 'Conciliación fallida',
+  reconcile_claim: 'Conciliación solicitada', reconciled: 'Resultado de conciliación', reconciliation_failed: 'Conciliación fallida',
   preference_recovery_required: 'Preferencia por verificar',
 };
 
-function Changes({ order, refresh, ...props }: WorkspaceProps & { order: AdminOrder; refresh: () => void }) {
+function Changes({ order, refresh, blocked, ...props }: WorkspaceProps & { order: AdminOrder; refresh: () => void; blocked: boolean }) {
   const [action, setAction] = useState('note');
   const update = useAdminWrite(props, refresh);
   const choices: [string, string][] = [['note', 'Guardar nota operativa']];
-  if (order.payment === 'approved' && !order.exception && order.fulfillment === 'ready') choices.push(['prepare', 'Marcar en preparación']);
-  if (order.payment === 'approved' && !order.exception && order.fulfillment === 'preparing') choices.push(['ready_dispatch', 'Marcar listo para despacho']);
+  if (!blocked && order.payment === 'approved' && !order.exception && order.fulfillment === 'ready') choices.push(['prepare', 'Marcar en preparación']);
+  if (!blocked && order.payment === 'approved' && !order.exception && order.fulfillment === 'preparing') choices.push(['ready_dispatch', 'Marcar listo para despacho']);
   if (order.can_cancel) choices.push(['cancel', 'Cancelar pedido impago']);
   if (!['cancelled','shipped','delivered'].includes(order.fulfillment)) choices.push(['flag_review', 'Enviar a revisión manual']);
   if (['approved', 'partially_refunded'].includes(order.payment)) choices.push(['refund_request', 'Registrar solicitud de revisión de reembolso']);
@@ -52,14 +53,14 @@ function Changes({ order, refresh, ...props }: WorkspaceProps & { order: AdminOr
   </section>;
 }
 
-function Reconciliation({ order, enabled, refresh, ...props }: WorkspaceProps & {
-  order: AdminOrder; enabled?: boolean; refresh: () => void;
+function Reconciliation({ order, enabled, refresh, paymentId, ...props }: WorkspaceProps & {
+  order: AdminOrder; enabled?: boolean; refresh: () => void; paymentId?: string;
 }) {
   const reconcile = useAdminWrite(props, refresh);
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = new FormData(event.currentTarget).get('paymentId');
-    await reconcile.submit({ action: 'reconcile', reference: order.reference, paymentId: String(input) }, 'Consulta verificada y registrada.');
+    await reconcile.submit({ action: 'reconcile', reference: order.reference, paymentId: String(input) }, result => result === 'exception' ? 'La incidencia sigue abierta. Revisa el motivo registrado.' : 'Consulta verificada y registrada.');
   }
   if (!enabled) return <p className="notice">El proveedor externo no está configurado para conciliar.</p>;
   return <section aria-label="Conciliación de pago">
@@ -67,7 +68,7 @@ function Reconciliation({ order, enabled, refresh, ...props }: WorkspaceProps & 
     <form className="admin-panel commerce-filter" onSubmit={submit}>
       <div><label htmlFor="reconcile-payment">ID de pago de proveedor</label>
         <input id="reconcile-payment" name="paymentId" inputMode="numeric" pattern="[0-9]{1,20}"
-          maxLength={20} required defaultValue={order.payments[0]?.provider_id} /></div>
+          maxLength={20} required defaultValue={paymentId ?? order.payments[0]?.provider_id} /></div>
       <button className="button secondary" disabled={reconcile.busy} type="submit">Consultar y conciliar</button>
     </form>
     <WriteMessages {...reconcile} />
@@ -77,6 +78,10 @@ function Reconciliation({ order, enabled, refresh, ...props }: WorkspaceProps & 
 export default function OrderDetail({ reference, close, ...props }: WorkspaceProps & { reference: string; close: () => void }) {
   const [offset, setOffset] = useState(0);
   const query = useCommercial<AdminOrder>(props, { action: 'detail', reference, offset });
+  const [incidentOffset, setIncidentOffset] = useState(0);
+  const incidents = useCommercial<PaymentException[]>(props, { action: 'exceptions', reference, offset: incidentOffset });
+  const firstOpen = incidents.result?.find(item => !item.resolved_at);
+  const refresh = () => { query.retry(); incidents.retry(); };
   const [copyStatus, setCopyStatus] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [reference]);
@@ -127,19 +132,25 @@ export default function OrderDetail({ reference, close, ...props }: WorkspacePro
       <h3>Productos comprados</h3>
       <SaleTable label="Productos comprados" columns={['SKU', 'Producto', 'Cantidad', 'Precio unitario']}
         rows={order.items.map(item => ({ id: item.sku, cells: [item.sku, item.name, item.quantity, mxn(item.unit_cents)] }))} />
-      <Changes order={order} refresh={query.retry} {...props} />
+      <Changes order={order} refresh={refresh} blocked={!incidents.result || !!firstOpen} {...props} />
       <h3>Intentos de pago</h3>
       <SaleTable label="Intentos de pago" columns={['Proveedor', 'Preferencia', 'Estado', 'Entorno', 'Fecha']}
         rows={order.attempts.map(item => ({ id: item.provider, cells: [item.provider, item.preference_id ?? 'Pendiente',
           ({ ready: 'Disponible', creating: 'En creación', review: 'Por verificar' } as Record<string,string>)[item.state] ?? item.state,
           item.environment, displayDate(item.created_at)] }))} />
       <h3>Pagos verificados</h3><PaymentTable rows={order.payments} />
-      <Reconciliation {...props} order={order} enabled={query.provider} refresh={query.retry} />
+      <h3>Incidencias de pago</h3>
+      {firstOpen && <p className="notice">La preparación está en pausa. Verifica el pago con el proveedor y vuelve a conciliar por su ID.</p>}
+      {incidents.error ? <CommercialError error={incidents.error} retry={incidents.retry} /> : incidents.result ? <>
+        <PaymentExceptionTable rows={incidents.result.slice(0, 20)} />
+        <Pages offset={incidentOffset} count={incidents.result.length} go={setIncidentOffset} />
+      </> : <p role="status">Consultando incidencias…</p>}
+      <Reconciliation key={firstOpen?.provider_id ?? 'payment'} {...props} order={order} enabled={query.provider} refresh={refresh} paymentId={firstOpen?.provider_id} />
       <h3>Historial y notas</h3>
       <SaleTable label="Historial y notas" columns={['Fecha', 'Acción', 'Responsable', 'Detalle']}
         rows={order.history.slice(0, 20).map(item => ({ id: item.id, cells: [displayDate(item.created_at),
           historyLabels[item.action] ?? 'Evento registrado', item.actor ?? 'Sistema',
-          item.detail.request?.note ?? (item.detail.status && payLabels[item.detail.status]) ??
+          item.detail.request?.note ?? (item.detail.outcome === 'exception' ? 'Incidencia abierta' : undefined) ?? (item.detail.status && payLabels[item.detail.status]) ??
           (item.detail.before && item.detail.after && item.detail.before !== item.detail.after
             ? shipLabels[item.detail.before] + ' → ' + shipLabels[item.detail.after] : '—'),
         ] }))} />

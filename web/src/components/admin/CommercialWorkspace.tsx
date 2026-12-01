@@ -5,6 +5,7 @@ import {
 } from '../../data/admin-commerce';
 import { CommercialError, displayDate, mxn, Pages, PaymentTable, SaleTable, useAdminWrite, useCommercial, WriteMessages, type WorkspaceProps } from './CommercialCommon';
 import OrderDetail from './CommercialOrderDetail';
+import PaymentExceptions from './PaymentExceptions';
 
 export type Module = 'overview' | 'orders' | 'inventory' | 'payments' | 'customers';
 function Filter({ module, submit }: { module: Module; submit: (values: CommercialPayload) => void }) {
@@ -107,6 +108,7 @@ export default function CommercialWorkspace({ module, ...props }: WorkspaceProps
           {Boolean((paged as VerifiedPayment[]).some(item => item.exception_code)) && <p className="notice">Hay pagos con incidencias. Abre el pedido para revisar sus intentos.</p>}
           {!query.provider && <p className="notice">El proveedor externo no está configurado para conciliar.</p>}
           <PaymentTable rows={(paged as VerifiedPayment[]).slice(0, 20)} select={setReference} />
+          <PaymentExceptions {...props} select={setReference} />
         </>}
         {inventory && <SaleTable label="Inventario físico" columns={['Producto', 'Físico', 'Reservado', 'Disponible', 'Umbral', 'Disponibilidad']}
           rows={inventory.slice(0, 20).map(item => ({ id: item.id, cells: [

@@ -70,24 +70,37 @@ export function newCapability(cart: string): Capability {
   const random = crypto.getRandomValues(new Uint8Array(32));
   const token = [...random].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   const value = { token, key: crypto.randomUUID(), cart };
-  sessionStorage.setItem(storageKey, JSON.stringify(value));
+  try { sessionStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* Checkout can still show the tracking link. */ }
   return value;
 }
 export function forgetCapability() {
   try { sessionStorage.removeItem(storageKey); } catch { /* Safe if storage was unavailable. */ }
 }
-export function trackingToken() {
-  const hash = window.location.hash.slice(1);
-  const fromLink = validToken.test(hash) ? hash : undefined;
-  let previous: string | null = null;
+const trackingKey = 'electroshop-tracking';
+export function rememberTrackingToken(token: string) {
   try {
-    const active = fromLink ?? currentCapability()?.token;
-    if (active) sessionStorage.setItem('electroshop-tracking', active);
-    previous = sessionStorage.getItem('electroshop-tracking');
-  } catch { /* The explicit link still opens in this page. */ }
-  if (fromLink || window.location.search) history.replaceState(null, '', window.location.pathname);
-  return fromLink ?? currentCapability()?.token ?? (previous && validToken.test(previous) ? previous : undefined);
+    sessionStorage.setItem(trackingKey, token);
+    return sessionStorage.getItem(trackingKey) === token;
+  } catch { return false; }
 }
+
+export function trackingFragment() {
+  const token = window.location.hash.slice(1);
+  return validToken.test(token) ? token : undefined;
+}
+
+export function trackingToken() {
+  const { hash, pathname, search } = window.location;
+  const fromLink = trackingFragment();
+  let previous: string | null = null;
+  try { previous = sessionStorage.getItem(trackingKey); } catch { /* Use the explicit link if storage is unavailable. */ }
+  const token = fromLink ?? (previous && validToken.test(previous) ? previous : currentCapability()?.token);
+  const stored = token ? rememberTrackingToken(token) : false;
+  // With blocked storage, keeping the fragment is the only way to preserve a pasted link across reloads.
+  if (search || (fromLink && stored)) history.replaceState(null, '', pathname + (fromLink && !stored ? hash : ''));
+  return token;
+}
+
 export function paymentRedirect(redirect: string) {
   const url = new URL(redirect, window.location.origin);
   if (url.username || url.password || url.hash) throw new CheckoutError('unavailable', 400);

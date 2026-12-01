@@ -2,7 +2,7 @@ import {
   actor, body, Failure, field, handle, integer, jsonResponse, post, rate, rpc, string, uuid,
   type Config, type Context, type Fetch, type Json,
 } from './commerce.ts';
-import type { PaymentRuntime } from './checkout-pro.ts';
+import { normalizedObservation, type PaymentRuntime } from './checkout-pro.ts';
 import { paymentIdPattern, referencePattern } from './mercado-pago.ts';
 
 const reads = new Set(['overview', 'orders', 'detail', 'inventory', 'movements', 'payments', 'customers']);
@@ -40,6 +40,13 @@ export function createCommercialAdminHandler(config: Config | undefined, payment
     const id = await actor(request, config, fetcher);
     const input = await body(request, 8000);
     const action = string(input.action, code);
+    if (action === 'exceptions') return jsonResponse({
+      result: await rpc(config, 'commercial_payment_exceptions', {
+        p_actor: id, p_reference: input.reference == null ? null : string(input.reference, referencePattern),
+        p_offset: input.offset == null ? 0 : integer(input.offset, 0, 20000),
+      }, fetcher),
+      provider: Boolean(payment),
+    });
     if (reads.has(action)) return jsonResponse({
       result: await rpc(config, 'commercial_admin_read', {
         p_actor: id, p_action: action, p_params: readParams(action, input),
@@ -58,14 +65,9 @@ export function createCommercialAdminHandler(config: Config | undefined, payment
     if (!providerPayment) return jsonResponse({ result: mutation });
     try {
       if (!payment) throw new Failure(503, 'provider_unavailable');
-      const observation = await payment.provider.payment(providerPayment);
-      if (observation.id !== providerPayment || observation.reference !== reference) throw new Failure(409, 'provider_mismatch');
+      const observation = await normalizedObservation(payment, providerPayment);
       const result = await rpc(config, 'commercial_admin_reconcile', {
-        p_actor: id, p_operation: operation, p_result: {
-          environment: payment.config.mode, provider: payment.provider.name, reference,
-          payment: observation.id, status: observation.state, cents: observation.cents,
-          refund: observation.refund, observed: observation.observed,
-        },
+        p_actor: id, p_operation: operation, p_result: observation,
       }, fetcher);
       return jsonResponse({ result });
     } catch (error) {

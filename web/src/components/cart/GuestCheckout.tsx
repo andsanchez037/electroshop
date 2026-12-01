@@ -3,8 +3,9 @@ import { cartSignature, formatCents } from '../../data/cart';
 import { cart, useCart } from '../../data/cart-store';
 import {
   checkoutRequest, CheckoutError, checkoutSettings, currentCapability, forgetCapability, newCapability,
-  paymentRedirect, trackingPath, type Line, type Order, type Quote, type Settings,
+  paymentRedirect, rememberTrackingToken, trackingPath, type Line, type Order, type Quote, type Settings,
 } from '../../data/checkout-client';
+import { addressLength, addressLimits } from '../../data/checkout-address';
 import Checkout from './Checkout';
 import { EmptyCart } from './CartContent';
 
@@ -16,14 +17,14 @@ export function OrderLines({ items }: { items: Line[] }) {
 }
 
 const addressFields = [
-  { name: 'postal_code', label: 'Código postal', autocomplete: 'postal-code', limit: 5, pattern: '[0-9]{5}' },
-  { name: 'state', label: 'Estado', autocomplete: 'address-level1', limit: 100 },
-  { name: 'municipality', label: 'Municipio o ciudad', autocomplete: 'address-level2', limit: 100 },
-  { name: 'neighborhood', label: 'Colonia', autocomplete: 'address-level3', limit: 100 },
-  { name: 'street', label: 'Calle', autocomplete: 'address-line1', limit: 150 },
-  { name: 'exterior', label: 'Número exterior', autocomplete: 'off', limit: 30 },
-  { name: 'interior', label: 'Número interior (opcional)', autocomplete: 'off', limit: 30, optional: true },
-  { name: 'instructions', label: 'Instrucciones de entrega (opcional)', autocomplete: 'off', limit: 240, optional: true },
+  { name: 'postal_code', label: 'Código postal', autocomplete: 'postal-code', limit: addressLimits.postal_code, pattern: '[0-9]{5}' },
+  { name: 'state', label: 'Estado', autocomplete: 'address-level1', limit: addressLimits.state },
+  { name: 'municipality', label: 'Municipio o ciudad', autocomplete: 'address-level2', limit: addressLimits.municipality },
+  { name: 'neighborhood', label: 'Colonia', autocomplete: 'address-level3', limit: addressLimits.neighborhood },
+  { name: 'street', label: 'Calle', autocomplete: 'address-line1', limit: addressLimits.street },
+  { name: 'exterior', label: 'Número exterior', autocomplete: 'off', limit: addressLimits.exterior },
+  { name: 'interior', label: 'Número interior (opcional)', autocomplete: 'off', limit: addressLimits.interior, optional: true },
+  { name: 'instructions', label: 'Instrucciones de entrega (opcional)', autocomplete: 'off', limit: addressLimits.instructions, optional: true },
 ];
 
 export function actionMessage(error: unknown) {
@@ -31,11 +32,35 @@ export function actionMessage(error: unknown) {
     case 'unavailable': return 'La selección ya no está disponible en esas cantidades. Revisa el carrito o consulta el estado de un pedido anterior.';
     case 'invalid_input': return 'Revisa tus datos de contacto, la dirección y las cantidades.';
     case 'quote_changed': return 'El importe cambió. Vuelve a cotizar y revisa el nuevo total antes de pagar.';
+    case 'payment_exception_open': return 'El pago está en revisión. Conserva el enlace y consulta el estado antes de intentarlo otra vez.';
     case 'payment_review': return 'Estamos verificando el acceso al pago. Conserva el enlace de seguimiento y vuelve a consultarlo antes de intentar otro pedido.';
     case 'request_conflict': return 'Ya hay una solicitud con otros datos. Consulta el pedido existente antes de continuar.';
     case 'commercial_disabled': return 'El checkout comercial está deshabilitado. El carrito se conserva.';
     default: return 'No pudimos completar la consulta. Tu carrito se conserva. Intenta de nuevo.';
   }
+}
+
+export function SaveTrackingLink({ token }: { token: string }) {
+  const [status, setStatus] = useState('');
+  const [showLink, setShowLink] = useState(false);
+  const path = trackingPath(token);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
+      setStatus('Enlace copiado.');
+    } catch {
+      setShowLink(true);
+      setStatus('Selecciona y copia el enlace.');
+    }
+  }
+  return <div className="tracking-share">
+    <div className="shop-actions">
+      <a href={path} target="_blank" rel="noopener noreferrer">Abrir enlace seguro de seguimiento</a>
+      <button className="button secondary" type="button" onClick={() => void copy()}>Copiar enlace</button>
+    </div>
+    {status && <p role="status">{status}</p>}
+    {showLink && <label>Enlace del pedido<input readOnly value={new URL(path, window.location.origin).href} onFocus={event => event.currentTarget.select()} /></label>}
+  </div>;
 }
 
 function GuestCheckout({ settings }: { settings: Settings }) {
@@ -44,6 +69,8 @@ function GuestCheckout({ settings }: { settings: Settings }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(currentCapability);
+  const [payment, setPayment] = useState<{ reference: string; token: string }>();
+  const paymentTitle = useRef<HTMLHeadingElement>(null);
   const pending = useRef(false);
   const reviewTitle = useRef<HTMLHeadingElement>(null);
   const { lines, ready } = useCart();
@@ -81,12 +108,13 @@ function GuestCheckout({ settings }: { settings: Settings }) {
       const capability = draft?.cart === selection ? draft : newCapability(selection);
       setDraft(capability);
       const address = Object.fromEntries(addressFields.map(({ name }) => [name, fields.get(name)]));
-      const result = await checkoutRequest<{ redirect: string }>('crear-pago', {
+      const result = await checkoutRequest<{ reference: string }>('crear-pago', {
         action: 'start', token: capability.token, key: capability.key, items, method, total: current.total_cents,
         name: fields.get('name'), email: fields.get('email'),
         ...(method === 'manual' ? { phone: fields.get('phone'), address } : {}),
       });
-      paymentRedirect(result.redirect);
+      setPayment({ reference: result.reference, token: capability.token });
+      requestAnimationFrame(() => paymentTitle.current?.focus());
     } catch (error) {
       if ((error as CheckoutError | undefined)?.code === 'quote_changed') setReview(undefined);
       setNotice(actionMessage(error));
@@ -96,6 +124,25 @@ function GuestCheckout({ settings }: { settings: Settings }) {
     }
   }
 
+  if (payment) return <section className="shop-panel tracking-panel" aria-labelledby="checkout-payment">
+    <h2 id="checkout-payment" ref={paymentTitle} tabIndex={-1}>Tu pedido está reservado</h2>
+    <p><strong>{payment.reference}</strong></p>
+    <p>Guarda el enlace privado antes de ir al pago. Puedes abrirlo en otra pestaña o usarlo si el navegador pierde tu sesión.</p>
+    <SaveTrackingLink token={payment.token} />
+    {notice && <p role="alert" className="notice">{notice}</p>}
+    <button className="button" type="button" disabled={busy} onClick={async () => {
+      if (pending.current) return;
+      pending.current = true;
+      setBusy(true);
+      setNotice('');
+      try {
+        const result = await checkoutRequest<{ redirect: string }>('crear-pago', { action: 'resume', token: payment.token });
+        rememberTrackingToken(payment.token);
+        paymentRedirect(result.redirect);
+      } catch (error) { setNotice(actionMessage(error)); }
+      finally { setBusy(false); pending.current = false; }
+    }}>{busy ? 'Verificando…' : 'Ir al proveedor de pago'}</button>
+  </section>;
   if (!ready) return <p role="status">Cargando carrito…</p>;
   if (!lines.length) return <><EmptyCart />{draft && <p><a href={trackingPath(draft.token)}>Consultar pedido anterior</a></p>}</>;
   return <>
@@ -117,7 +164,11 @@ function GuestCheckout({ settings }: { settings: Settings }) {
             <div><label htmlFor="guest-phone">Teléfono o WhatsApp</label><input id="guest-phone" name="phone" type="tel" required minLength={10} maxLength={40} autoComplete="tel" /></div>
             {addressFields.map(field => <div key={field.name}>
               <label htmlFor={'guest-' + field.name}>{field.label}</label>
-              <input id={'guest-' + field.name} name={field.name} required={!field.optional} maxLength={field.limit}
+              <input id={'guest-' + field.name} name={field.name} required={!field.optional} maxLength={field.pattern ? field.limit : field.limit * 2}
+                onInput={event => {
+                  const input = event.currentTarget;
+                  input.setCustomValidity(addressLength(input.value) > field.limit ? 'Usa hasta ' + field.limit + ' caracteres.' : '');
+                }}
                 autoComplete={field.autocomplete} pattern={field.pattern} inputMode={field.pattern ? 'numeric' : undefined} />
             </div>)}
           </div>
@@ -125,7 +176,7 @@ function GuestCheckout({ settings }: { settings: Settings }) {
         <div className="shop-actions">
           <a href="/carrito" className="button secondary">Editar carrito</a>
           <button className="button" type="submit" disabled={busy}>
-            {busy ? 'Verificando…' : current ? 'Continuar al pago' : 'Cotizar pedido'}
+            {busy ? 'Verificando…' : current ? 'Preparar pago' : 'Cotizar pedido'}
           </button>
         </div>
       </form>

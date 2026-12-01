@@ -116,6 +116,8 @@ export function gatewayFor(client: SupabaseClient): AdminGateway {
             throw new AdminOperationError('La infraestructura comercial aún no está configurada.');
           case 'provider_unavailable':
             throw new AdminOperationError('Proveedor de pagos no disponible. La conciliación quedó registrada para revisión.');
+          case 'payment_exception_open':
+            throw new AdminOperationError('Concilia las incidencias de pago antes de preparar el pedido.');
           case 'provider_mismatch':
             throw new AdminOperationError('El pago verificado no corresponde a esta orden.');
           case 'request_conflict':

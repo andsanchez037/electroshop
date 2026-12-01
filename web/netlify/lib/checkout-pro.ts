@@ -2,7 +2,7 @@ import {
   body, checkoutInput, configFrom, Failure, handle, hex, hmacKey, integer, jsonResponse, post,
   rate, record, rpc, string, tokenPattern, uuid, type Config, type Context, type Env, type Fetch, type Json,
 } from './commerce.ts';
-import { createMercadoPago, paymentIdPattern, providerConfig, type Option, type Order, type PaymentProvider } from './mercado-pago.ts';
+import { createMercadoPago, paymentIdPattern, providerConfig, type Observation, type Option, type Order, type PaymentProvider } from './mercado-pago.ts';
 
 export interface PaymentRuntime {
   config: Config;
@@ -87,17 +87,15 @@ async function notification(request: Request, secret: string, now: number) {
   };
 }
 
-export async function observePayment(runtime: PaymentRuntime, id: string, event: string, fetcher: Fetch,
-  expectedReference?: string) {
-  const observation = await runtime.provider.payment(id);
-  if (observation.id !== id || (expectedReference && observation.reference !== expectedReference)) {
-    throw new Failure(409, 'provider_mismatch');
-  }
-  return rpc(runtime.config, 'checkout_pro_observe', {
-    p_environment: runtime.config.mode, p_provider: runtime.provider.name, p_event: event,
-    p_payment: observation.id, p_reference: observation.reference, p_status: observation.state,
-    p_cents: observation.cents, p_refunded: observation.refund, p_currency: 'MXN', p_observed: observation.observed,
-  }, fetcher);
+export async function normalizedObservation(runtime: PaymentRuntime, id: string): Promise<Json> {
+  const observation: Observation = await runtime.provider.payment(id);
+  if (observation.id !== id) throw new Failure(409, 'provider_mismatch');
+  return {
+    environment: runtime.config.mode, provider: runtime.provider.name, payment: observation.id,
+    reference: observation.reference, merchant_reference: observation.merchantReference,
+    preference: observation.preference, merchant_order: observation.merchantOrder, currency: observation.currency,
+    status: observation.state, cents: observation.cents, refund: observation.refund, observed: observation.observed,
+  };
 }
 
 export function createWebhookHandler(runtime: PaymentRuntime | undefined, fetcher: Fetch = fetch, clock = Date.now) {
@@ -112,8 +110,14 @@ export function createWebhookHandler(runtime: PaymentRuntime | undefined, fetche
       return jsonResponse({ received: true });
     }
     if (!recent) throw new Failure(401, 'invalid_signature');
-    const outcome = await observePayment(runtime, id, event, fetcher);
-    if (outcome !== 'recorded' && outcome !== 'duplicate' && outcome !== 'stale') {
+    const observation = await normalizedObservation(runtime, id);
+    const outcome = await rpc(config, 'checkout_pro_verified_observation', {
+      p_environment: observation.environment, p_provider: observation.provider, p_payment: id, p_event: event,
+      p_reference: observation.reference, p_merchant_reference: observation.merchant_reference, p_preference: observation.preference,
+      p_merchant_order: observation.merchant_order, p_currency: observation.currency, p_status: observation.status,
+      p_cents: observation.cents, p_refunded: observation.refund, p_observed: observation.observed, p_expected_reference: null,
+    }, fetcher);
+    if (outcome !== 'recorded' && outcome !== 'duplicate' && outcome !== 'stale' && outcome !== 'exception') {
       throw new Failure(503, 'temporarily_unavailable');
     }
     return jsonResponse({ received: true });

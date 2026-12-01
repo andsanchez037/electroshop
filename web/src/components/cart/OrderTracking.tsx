@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { formatCents } from '../../data/cart';
 import { cart } from '../../data/cart-store';
 import {
-  checkoutRequest, CheckoutError, currentCapability, forgetCapability, paymentRedirect, trackingPath, trackingToken, type Order,
+  checkoutRequest, CheckoutError, currentCapability, forgetCapability, paymentRedirect, rememberTrackingToken, trackingFragment, trackingToken, type Order,
 } from '../../data/checkout-client';
-import { actionMessage, OrderLines } from './GuestCheckout';
+import { actionMessage, OrderLines, SaveTrackingLink } from './GuestCheckout';
 
 const payments: Record<string, string> = {
   pending: 'Verificación de pago pendiente', in_process: 'Pago en proceso', approved: 'Pago confirmado',
@@ -25,11 +25,23 @@ export default function OrderTracking() {
   const [retrying, setRetrying] = useState(false);
   const [notice, setNotice] = useState('');
   const pending = useRef(false);
+  const activeToken = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    const access = trackingToken();
-    setToken(access);
-    if (!access) setStatus('missing');
+    function readLink() {
+      const access = trackingToken();
+      if (access && access === activeToken.current) return;
+      activeToken.current = access;
+      setOrder(undefined);
+      setToken(access);
+      setStatus(access ? 'loading' : 'missing');
+    }
+    function followFragment() {
+      if (trackingFragment()) readLink();
+    }
+    readLink();
+    window.addEventListener('hashchange', followFragment);
+    return () => window.removeEventListener('hashchange', followFragment);
   }, []);
 
   useEffect(() => {
@@ -39,20 +51,20 @@ export default function OrderTracking() {
     async function load() {
       try {
         const result = await checkoutRequest<Order>('commercial-checkout', { action: 'get', token });
-        if (!active) return;
+        if (!active || activeToken.current !== token) return;
         setOrder(result);
         setStatus('ready');
         if (result.payment === 'approved') {
           const capability = currentCapability();
           if (capability && capability.token === token) {
-            await cart.clear(capability.cart, () => active);
-            if (active) forgetCapability();
+            await cart.clear(capability.cart, () => active && activeToken.current === token);
+            if (active && activeToken.current === token) forgetCapability();
           }
         } else if (['pending', 'in_process'].includes(result.payment) && result.fulfillment === 'awaiting_payment') {
           timer = window.setTimeout(load, 12000);
         }
       } catch (error) {
-        if (active) setStatus(error instanceof CheckoutError && error.status === 404 ? 'missing' : 'error');
+        if (active && activeToken.current === token) setStatus(error instanceof CheckoutError && error.status === 404 ? 'missing' : 'error');
       }
     }
     void load();
@@ -66,6 +78,8 @@ export default function OrderTracking() {
     setNotice('');
     try {
       const result = await checkoutRequest<{ redirect: string }>('crear-pago', { action: 'resume', token });
+      if (activeToken.current !== token) return;
+      rememberTrackingToken(token);
       paymentRedirect(result.redirect);
     } catch (error) { setNotice(actionMessage(error)); }
     finally { pending.current = false; setRetrying(false); }
@@ -73,7 +87,7 @@ export default function OrderTracking() {
 
   if (status === 'loading') return <p role="status">Consultando el estado del pedido…</p>;
   if (status === 'missing') return <section className="empty"><h2>Pedido no disponible</h2>
-    <p>Abre el enlace seguro que guardaste al crear el pedido.</p><a href="/checkout" className="button secondary">Volver al checkout</a>
+    <p>Abre el enlace seguro que guardaste antes de ir al pago.</p><a href="/checkout" className="button secondary">Volver al checkout</a>
   </section>;
   if (status === 'error' || !order || !token) return <section className="empty"><h2>No pudimos verificar el pedido</h2>
     <button className="button secondary" onClick={() => setAttempt(attempt + 1)}>Actualizar estado</button>
@@ -89,10 +103,7 @@ export default function OrderTracking() {
     <dl><div><dt>Total MXN</dt><dd>{formatCents(order.total_cents)}</dd></div>
       <div><dt>Cumplimiento</dt><dd>{fulfillment[order.fulfillment] ?? fulfillment.manual_review}</dd></div></dl>
     <p>Guarda el enlace de seguimiento. Permite consultar el pedido sin iniciar sesión.</p>
-    <p><a href={trackingPath(token)} onClick={(event) => {
-      event.preventDefault();
-      setAttempt(attempt + 1);
-    }}>Enlace seguro de seguimiento</a></p>
+    <SaveTrackingLink token={token} />
     {notice && <p role="alert" className="notice">{notice}</p>}
     <div className="shop-actions">
       <button className="button secondary" onClick={() => setAttempt(attempt + 1)}>Actualizar estado</button>
