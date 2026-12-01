@@ -1,8 +1,8 @@
 # Electro Shop — PROJECT.md (fuente de verdad para Codex)
 
-**Actualización:** 30 de noviembre de 2026 · **Estado:** MVP académico aceptado en producción por el usuario. CP-004, CP-005 y CP-006 están integrados en `main`. El cierre documental está preparado para revisión. [Checkpoint de continuidad](docs/CP006_CHECKPOINT.md)
+**Actualización:** 30 de noviembre de 2026 · **Estado:** CP-006 aceptado en producción y conservado como base. CP-007 prepara el escaparate comercial para revisión local. [Checkpoint CP-007](docs/CP007_CHECKPOINT.md) · [Historial CP-006](docs/CP006_CHECKPOINT.md)
 
-**Propósito:** prototipo universitario **no comercial** de un catálogo de electrónica con administración segura.
+**Propósito:** preparar una tienda electrónica especializada en componentes, placas de desarrollo, herramientas y soluciones de energía. El catálogo, los precios y las existencias actuales son de referencia. El checkout conserva el modo simulado hasta la aprobación de las fases transaccionales.
 
 **Orquestación:** ChatGPT define y revisa checkpoints; **Codex implementa, prueba y documenta**. El humano autoriza decisiones de cuentas, accesos y publicación.
 
@@ -12,22 +12,22 @@
 2. Para tareas manuales externas, leer `REQUISITOS_EXTERNOS.md`. NO inventar cuentas, credenciales ni accesos.
 3. Usar `docs/CODEX_START.md` como referencia histórica de prompts. Las operaciones externas posteriores al release requieren autorización explícita.
 4. La estructura de referencia funcional es https://www.dipmecatronica.com (búsqueda, categorías, productos, carrito), **no** una licencia para copiar su HTML, textos, logo, imágenes o bases de datos. Rediseñar con identidad Electro Shop.
-5. Paleta orientativa recuperada del prototipo: `#121214` carbón, `#a855f7` violeta, blanco y grises. Rescatar únicamente la paleta y el concepto visual; **no** llevar el `index_elec.html` al código productivo.
-6. **Stack operativo para el MVP:** Astro (sitio estático) + islas React + TypeScript estricto + Tailwind compilado + Vitest y/o herramientas de test adecuadas; Git/GitHub; Netlify Free; Supabase PostgreSQL + Auth y RLS. Firebase Firestore **solo alternativa si el equipo cambia esta decisión**. No implementar ambos.
-7. **Situación vigente:** CP-002 a CP-006 completos para el MVP. La continuidad, la evidencia de aceptación y los límites conocidos se documentan en [CP006_CHECKPOINT.md](docs/CP006_CHECKPOINT.md).
-8. Evitar sobreingeniería: no FastAPI, pagos, integraciones ERP, e-mail transaccional, inventario real, envío real, scraping, funciones serverless ni Microservicios en la primera entrega.
-9. Toda acción simulada se rotula `DEMO / NO ES UNA COMPRA REAL`; jamás usar datos reales de clientes, pedidos o teléfonos sin revisión.
+5. El escaparate usa fondo `#F9F9F8`, texto `#111111`, acento `#5940D0` y separadores `#DDDDDF`, con Instrument Sans y JetBrains Mono. El HTML de CP-001 se conserva como antecedente.
+6. **Stack operativo:** Astro estático, islas React, TypeScript estricto, Tailwind compilado y Vitest. Git/GitHub, Netlify y Supabase PostgreSQL con Auth y RLS.
+7. **Situación vigente:** CP-002 a CP-006 completaron el MVP académico. CP-007 inicia la evolución comercial con un rediseño de interfaz y conserva Astro, React, el catálogo Supabase, el carrito, la simulación y el control de acceso existente. [Checkpoint de continuidad](docs/CP007_CHECKPOINT.md)
+8. Durante CP-007 se conserva la arquitectura publicada. Backend, inventario real, pagos, envíos y notificaciones se incorporan en los checkpoints indicados en el plan comercial.
+9. El checkout simulado avisa que no se registran pedidos ni cobros y pide datos de ejemplo. Las fotografías, existencias reales y condiciones comerciales requieren datos verificados.
 10. **Pausar entre checkpoints:** al terminar cada CP, actualizar `docs/ESTADO.md`, publicar resultados verificables y esperar revisión. No iniciar la siguiente fase automáticamente.
 
 ## 1. Contexto de Electro Shop
 
-- Marca de referencia: **ELECTRO SHOP**, electrónica, componentes, refacciones, herramientas y potencialmente servicio técnico.
+- Marca pública: **Electro Shop**, especializada en componentes, desarrollo, herramientas y energía.
 - Sitio a estudiar a nivel de flujo y arquitectura de información: DIP Mecatrónica.
-- Público para el MVP: estudiantes, makers, técnicos y público general. Catálogo y precio de demostración **visibles al público**; cuentas mayoristas fuera de alcance.
+- Público del escaparate: personas que construyen, reparan o mantienen equipos electrónicos. El catálogo de referencia es público y las cuentas mayoristas quedan fuera del alcance.
 - El prototipo anterior se guarda en `checkpoints/2026-10-26-vibecode/index_elec.html` (checkpoint **CP-001**) sin modificaciones. `docs/grill_original.md` es documentación histórica, **no backlog**.
 - `docs/historico/PROJECT_pre_orquestacion_2026-10-26.md` conserva el alcance original extenso (clientes, reparaciones, garantías, inventario, etc.). Estas funciones son una **visión futura**, no parte obligatoria de CP-002.
-- El logo original en SVG o PNG transparente no ha sido entregado dentro de este paquete. Implementar un **wordmark tipográfico temporal** de Electro Shop, sin suplantar un logo oficial.
-- Datos de dirección, WhatsApp, Instagram, servicios y horario del documento histórico no están verificados para publicación. Usar ejemplos / placeholders explícitos y evitar enlaces a números ficticios que parezcan operativos.
+- CP-007 emplea un wordmark original y un símbolo gráfico para la cabecera y el favicon. Las fotografías de producto verificadas corresponden a CP-008.
+- Dirección, teléfonos, redes sociales, servicios y horarios se publicarán cuando el operador los confirme.
 
 ## 2. Contrato técnico: monorepo pequeño sin backend dedicado
 
@@ -66,7 +66,7 @@ electroshop/
 - Cuando falte una credencial, **implementar hasta el límite técnico y documentar el bloqueo** en `docs/ESTADO.md`; no sustituirla por un secreto inventado ni informar éxito no verificado.
 - No usar imágenes remotas sin licencia ni scrapear DIP Mecatrónica. Usar placeholders geométricos propios o fotografías autorizadas.
 
-## 3. Alcance del MVP de universidad
+## 3. Alcance histórico del MVP académico
 
 ### Obligatorio
 - Home convincente y responsive con buscador accesible, categorías y llamada a ver catálogo.
@@ -80,7 +80,7 @@ electroshop/
 
 ### Fuera del MVP (NO desarrollar sin aprobación)
 - Cobros, pasarelas, facturación, logística, pedidos reales, stock real o ERP, dropshipping, talleres/distribuidores mayoristas, correos/SMS de verdad y cuentas de terceros reales.
-- Módulo de reparaciones por folio/garantías: **CP-007 opcional**, solo después de la aceptación del MVP y si hay tiempo.
+- Módulo de reparaciones por folio y garantías. Queda fuera del MVP académico y del plan comercial vigente.
 
 ## 4. Entregas para Codex, orden estricto
 
@@ -132,8 +132,25 @@ Netlify publicó `main` en `b3d2ded` en 12 segundos, según la evidencia aportad
 
 **Aceptar si:** sitio Netlify abre home/catálogo/producto/admin por URL real, recargar rutas funciona, base persiste, roles están protegidos, no hay cobros y se documentan limitaciones de Netlify/Supabase Free. Si falta acceso/URL, dejar lista la configuración, marcar `BLOCKED_EXTERNAL` y no afirmar desplegado.
 
-### CP-007 — Reparaciones por folio **(OPCIONAL; FUERA MVP)**
-Solo tras una orden explícita nueva. Diseñar tickets, estados, permisos por propietario/técnico, consulta autenticada y migración RLS propia. No habilitar consulta pública por folios predecibles.
+### CP-007 — Rediseño del escaparate comercial
+
+Escaparate, catálogo, ficha y galería, carrito con panel lateral, checkout simulado y administración bajo un sistema visual común. El esquema de datos, la lógica de Auth/RLS y el modo simulado siguen respaldando la transición. [Checkpoint y validación local](docs/CP007_CHECKPOINT.md)
+
+### Plan comercial
+
+Cada etapa posterior requiere autorización propia. Las transacciones se habilitarán tras implementar y aprobar la infraestructura, seguridad y políticas operativas correspondientes.
+
+| Fase | Entrega |
+|---|---|
+| CP-007 | Rediseño visual completo |
+| CP-008 | Cloudinary, fotografía de producto y gestión del catálogo comercial |
+| CP-009 | Backend seguro con Netlify Functions, pedidos, direcciones, inventario real y reservas |
+| CP-010 | Checkout como invitado, Mercado Pago Checkout Pro y webhooks de pago seguros |
+| CP-011 | Gestión administrativa de pedidos |
+| CP-012 | Envíos, guías y rastreo seguro |
+| CP-013 | Notificaciones transaccionales |
+| CP-014 | Dominio, SEO, privacidad, políticas comerciales y preparación de lanzamiento |
+| CP-015 | Validación comercial de extremo a extremo y lanzamiento |
 
 ## 5. Política de orquestación (contrato de entrega por checkpoint)
 
@@ -171,6 +188,6 @@ Protocolo de revisión: el usuario comparte enlace a PR, diff, árbol de archivo
 | CP-004 | Login real + CRUD admin | **Integrado en `63ca64f`; acceso admin confirmado en producción** | Ninguna pendiente para el cierre |
 | CP-005 | Carrito/pedido simulado | **Integrado en `33b452a`; flujo DEMO confirmado en producción** | Ninguna pendiente para el cierre |
 | CP-006 | Netlify y demo pública | **MVP aceptado por el usuario en producción en `b3d2ded`** | Cierre documental preparado para revisión |
-| CP-007 | Reparaciones | **Opcional / pospuesto** | Por definir |
+| CP-007 | Rediseño comercial | **Revisión local** | Fotografías y catálogo comercial en CP-008 |
 
 **Histórico completo y motivación:** revisar `docs/historico/PROJECT_pre_orquestacion_2026-10-26.md`. **Preparación externa:** `REQUISITOS_EXTERNOS.md`. **Primera instrucción para Codex:** `docs/CODEX_START.md`.

@@ -1,37 +1,61 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import ProductCard from '../components/ProductCard';
-import { categories, products } from '../data/catalog';
+import FeaturedProducts from '../components/FeaturedProducts';
+import { categories } from '../data/catalog';
+import ProductArt from '../components/ProductArt';
+const categoryCopy = {
+  componentes: 'Resistencias, capacitores e indicadores.',
+  desarrollo: 'Placas, sensores y prototipado.',
+  herramientas: 'Medición, montaje y soldadura.',
+  energia: 'Alimentación, carga y conversión.',
+};
 ---
-<Layout title="Ideas que se convierten en circuitos" description="Explora Electro Shop: un catálogo académico original de componentes, herramientas y desarrollo. 16 productos ficticios, sin compras reales.">
-  <section class="hero container">
-    <div class="hero-copy"><p class="eyebrow"><span class="live-dot"></span> PARA MENTES QUE CONSTRUYEN</p>
-      <h1>Tu próxima idea<br />empieza con<br /><em>una conexión.</em></h1>
-      <p class="hero-description">Componentes, herramientas y un mundo por experimentar. Encuentra la pieza que le falta a tu próximo proyecto.</p>
-      <div class="hero-actions"><a class="button" href="/catalogo">Explorar catálogo <span aria-hidden="true">↗</span></a><span>Curiosidad incluida.<br />Productos de demostración.</span></div>
+<Layout title="Componentes y herramientas electrónicas" description="Explora componentes electrónicos, placas de desarrollo, herramientas y soluciones de energía en Electro Shop.">
+  <section class="container hero" aria-labelledby="home-title">
+    <div class="hero-copy">
+      <p class="eyebrow">Componentes y herramientas</p>
+      <h1 id="home-title">Electrónica<br />para construir<span>.</span></h1>
+      <p>Encuentra componentes, placas de desarrollo, herramientas y soluciones de energía para tu mesa de trabajo.</p>
+      <a class="button" href="/catalogo">Explorar catálogo</a>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="art-coordinate">ES / LAB — 001</div>
-      <svg viewBox="0 0 480 440" fill="none">
-        <defs><pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#67616f" /></pattern></defs>
-        <rect width="480" height="440" fill="url(#grid)" />
-        <path d="M10 120H110V190H180M0 300H130V250H185M480 90H360V185H300M480 320H335V275H280M230 0V160M230 440V280" stroke="#b989ef" stroke-width="2" />
-        <g transform="rotate(-12 240 220)"><rect x="132" y="117" width="216" height="216" rx="24" fill="#211b2c" stroke="#a855f7" stroke-width="2" />
-        <rect x="174" y="159" width="132" height="132" rx="12" fill="#a855f7" />
-        <path d="M247 180l-45 51h36l-9 34 48-55h-36l6-30Z" fill="#121214" />
-        <path d="M158 140h163M158 310h163" stroke="#d8b4fe" stroke-width="3" stroke-dasharray="4 12" /></g>
-        <circle cx="110" cy="120" r="5" fill="#d8b4fe" /><circle cx="360" cy="90" r="5" fill="#d8b4fe" /><circle cx="130" cy="300" r="5" fill="#d8b4fe" />
-      </svg>
-      <div class="art-label"><span class="live-dot"></span> HECHO PARA EXPLORAR <span>↗</span></div>
+    <figure class="hero-figure">
+      <div class="hero-graphic" aria-hidden="true">
+        <svg viewBox="0 0 700 410" fill="none">
+          <defs><pattern id="workbench-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" stroke="#d5d7d3" stroke-width="1"/></pattern></defs>
+          <path fill="url(#workbench-grid)" d="M0 0h700v410H0z"/>
+          <path d="M36 55h42m-21-21v42m565 279h42m-21-21v42" stroke="#8e948e" stroke-width="1.5"/>
+          <g transform="translate(107 39) rotate(-12 242 166)">
+            <rect x="12" y="16" width="460" height="310" rx="17" fill="#b7bab3"/>
+            <rect x="4" y="4" width="460" height="310" rx="17" fill="#343b37" stroke="#1b211e" stroke-width="3"/>
+            <path d="M51 90h78l42 42h23m-143 45h68l52-33m-120 106h154l49-48h101m-44-80h42l64-62m-114 100h89l44 36m-274 79 51-51v-27m131 13 39 47h24M137 55l35 35h30" stroke="#9aaf9b" stroke-width="2"/>
+            <path d="M67 36h328M67 281h328" stroke="#151b18" stroke-width="21" stroke-linecap="round"/>
+            <path d="M68 36h326M68 281h326" stroke="#c7b17a" stroke-width="6" stroke-dasharray="5 9"/>
+            <rect x="180" y="103" width="116" height="107" rx="5" fill="#171b1a" stroke="#c8c9c2" stroke-width="2"/>
+            <path d="M195 97v-12m18 12V85m18 12V85m18 12V85m18 12V85m18 12V85m-90 133v12m18-12v12m18-12v12m18-12v12m18-12v12m18-12v12" stroke="#ddd4b6" stroke-width="4"/>
+            <rect x="-9" y="123" width="61" height="59" rx="5" fill="#d8d9d2" stroke="#1c2220" stroke-width="3"/>
+            <rect x="-9" y="133" width="27" height="39" rx="3" fill="#7b827b"/>
+            <rect x="349" y="109" width="57" height="32" rx="3" fill="#c2c7be" stroke="#202722" stroke-width="3"/>
+            <rect x="343" y="182" width="35" height="23" rx="3" fill="#1c201e" stroke="#9aa69c"/>
+            <circle cx="31" cy="29" r="8" fill="#e6e7df"/><circle cx="437" cy="29" r="8" fill="#e6e7df"/><circle cx="31" cy="289" r="8" fill="#e6e7df"/><circle cx="437" cy="289" r="8" fill="#e6e7df"/>
+            <path d="M204 160h68m-68 17h39" stroke="#8f9a90" stroke-width="2"/>
+          </g>
+        </svg>
+      </div>
+      <figcaption><span>Placa de desarrollo</span><span>Ilustración de referencia</span></figcaption>
+    </figure>
+  </section>
+  <section class="container home-section" id="categorias">
+    <div class="section-heading"><h2>Explora por categoría</h2><a href="/catalogo">Ver catálogo completo</a></div>
+    <div class="category-grid">
+      {categories.map(category => <a class="category-card" href={`/catalogo?categoria=${category.id}`}>
+        <ProductArt category={category.id} />
+        <div><h3>{category.name}</h3><p>{categoryCopy[category.id]}</p></div>
+      </a>)}
     </div>
   </section>
-  <div class="value-strip"><div class="container value-grid"><span><strong>16</strong> productos ficticios</span><span><strong>04</strong> categorías para explorar</span><span><strong>100%</strong> espíritu de laboratorio</span></div></div>
-  <section class="container section" id="categorias">
-    <div class="section-heading"><div><p class="eyebrow">ENCUENTRA TU PUNTO DE PARTIDA</p><h2>¿Qué tienes en mente?</h2></div><a href="/catalogo">Ver todo el catálogo <span aria-hidden="true">↗</span></a></div>
-    <div class="category-grid">{categories.map(category => <a class="category-card" href={`/catalogo?categoria=${category.id}`}><span class="category-number">/{category.mark}</span><h3>{category.name} <span aria-hidden="true">↗</span></h3><p>{category.description}</p><span class="category-count">4 productos demo</span></a>)}</div>
+  <section class="container home-section featured">
+    <div class="section-heading"><h2>Productos destacados</h2><a href="/catalogo">Ver todos los productos</a></div>
+    <p class="page-intro mb-4">Precios y existencias de referencia.</p>
+    <FeaturedProducts client:visible={{ rootMargin: '200px' }} />
   </section>
-  <section class="container section featured"><div class="section-heading"><div><p class="eyebrow">DE LA IDEA A LA MESA DE TRABAJO</p><h2>Un buen lugar para empezar.</h2></div><a href="/catalogo">Explorar las 16 piezas <span aria-hidden="true">↗</span></a></div>
-    <div class="product-grid home-products">{[products[4], products[0], products[8], products[12]].map(product => product && <ProductCard product={product} />)}</div>
-  </section>
-  <section class="container lab-note"><p class="eyebrow">APRENDER HACIENDO</p><h2>Un laboratorio de ideas.<br />También en la web.</h2><p>Electro Shop es un proyecto universitario. Explora con libertad: todos los productos, precios y existencias son ejemplos ficticios.</p><a href="/acerca">Sobre esta demostración <span aria-hidden="true">↗</span></a></section>
 </Layout>

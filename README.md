@@ -1,6 +1,8 @@
-﻿# Electro Shop · demo universitaria
+﻿# Electro Shop · escaparate de electrónica
 
-El usuario aceptó el MVP en producción el 30 de noviembre de 2026. El sitio incluye catálogo con 16 productos DEMO en cuatro categorías, ficha por SKU, carrito, checkout simulado y acceso de administrador mediante Supabase Auth. **DEMO / NO ES UNA COMPRA REAL.** [Sitio publicado](https://electroshopmzt.netlify.app/) · [Checkpoint CP-006](docs/CP006_CHECKPOINT.md)
+CP-007 prepara el escaparate comercial de Electro Shop. Incluye catálogo de referencia, ficha por SKU, carrito lateral, checkout simulado y administración mediante Supabase Auth. El checkout no cobra, genera pedidos reales ni guarda datos de entrega. CP-006 conserva la evidencia del MVP aceptado y publicado. [Checkpoint CP-007](docs/CP007_CHECKPOINT.md) · [Historial CP-006](docs/CP006_CHECKPOINT.md)
+
+Para probar CP-007, inicia el sitio en modo `demo` desde `web/`. Abre Inicio, elige una categoría, cambia el orden del catálogo y abre una ficha. Agrega una pieza, ajusta la cantidad en el panel lateral y usa Escape para cerrarlo y regresar al control anterior. Abre el carrito completo y completa la simulación con datos de ejemplo. [Guía de reproducción](docs/CP007_CHECKPOINT.md) · [Entrega final y capturas](docs/CP007_HANDOFF.md)
 
 ## Ejecutar en Windows / VS Code
 
@@ -19,18 +21,18 @@ Abre http://127.0.0.1:4321. `npm.cmd` evita el bloqueo de npm.ps1 sin cambiar la
 | Ruta | Comprobar |
 | --- | --- |
 | `/` | Buscador, categorías y cuatro destacados con enlaces funcionales |
-| `/catalogo` | 16 productos; búsqueda, categoría y disponibilidad combinables; limpiar |
+| `/catalogo` | 16 productos de referencia, búsqueda, categoría, disponibilidad, orden y restablecimiento |
 | `/catalogo?q=es-d001` | Un resultado sin distinguir mayúsculas |
 | `/catalogo?categoria=energia` | Cuatro productos de Energía |
 | `/producto?sku=ES-D001` | Descripción, precio MXN, SKU, 8 unidades demo, cantidad |
 | `/producto?sku=ES-C003` | Sin stock demo, cantidad deshabilitada |
 | `/producto?sku=INVALIDO` | Producto no encontrado y enlace para volver |
-| `/carrito` | Cantidades por SKU, disponibilidad, subtotal MXN y enlace al pedido DEMO |
+| `/carrito` | Cantidades por SKU, disponibilidad, subtotal MXN y acceso a la simulación |
 | `/checkout` | Revisión, entrega simulada y confirmación temporal |
 | `/acerca` | Alcance y límites |
 | `/no-existe` | Página 404 |
 
-Prueba a 360 px y en escritorio. Usa Tab: el primer enlace permite saltar al contenido. Busca con Enter y recorre filtros y enlaces. Escribe `inexistente` para ver cero resultados y limpia filtros. Recarga una ficha para comprobar el SKU. Los filtros son locales a la vista; al recargar se inicializan desde la URL de entrada.
+Prueba a 360, 390, 768, 1024 y 1440 px. Usa Tab para saltar al contenido y Enter para buscar. En móvil, abre los filtros mediante su control. Escribe `inexistente` para ver cero resultados y limpia filtros. Recarga una ficha para comprobar el SKU. Los filtros se inicializan desde la URL de entrada.
 
 ## Calidad y evidencia
 
@@ -49,7 +51,7 @@ npm.cmd run test:db
 
 Vitest prueba integridad del dataset, centavos, SKU, búsqueda normalizada, filtros combinados, carga, vacío, error/reintento y fichas. Testing Library comprueba interacción. Axe en jsdom valida reglas de accesibilidad salvo contraste, que requiere layout real.
 
-El smoke adicional usa Playwright Core y **Microsoft Edge instalado**, sin descargar navegadores. Ejecuta primero el build. Inicia su servidor estático en 127.0.0.1:4322, revisa cuatro rutas a 360/1440 px, desbordamiento, axe con contraste, búsqueda desde header, filtros, recarga por SKU, salto por teclado, 404 y errores JS. Guarda ocho capturas en `docs/evidencia/CP-002/` y cierra navegador/servidor. Sin Edge, ese smoke requiere instalarlo o adaptar el canal; las pruebas unitarias no requieren navegador.
+El smoke usa Playwright Core y **Microsoft Edge instalado**. Ejecuta primero el build. Inicia un servidor estático en 127.0.0.1:4322, comprueba las cinco resoluciones, ejecuta axe y recorre catálogo, panel del carrito y confirmación simulada. Sin `--no-screenshots`, guarda capturas a 360 y 1440 px bajo `docs/evidencia/CP-007/`. Las pruebas unitarias no requieren navegador.
 
 Resultados auténticos e incidencias: [docs/ESTADO.md](docs/ESTADO.md). Las pruebas automáticas no sustituyen revisión humana con teclado y lector de pantalla. `test:db` es independiente de los tests frontend: requiere Supabase CLI y Docker locales; si faltan informa BLOCKED_EXTERNAL, nunca PASS. Validación local 2026-11-06: 53/53 SQL/RLS sin fallos/omisiones, REST anon 7/7, seed repetido dos veces con datos/UUIDs idénticos. Frontend: check/lint/31 tests/seed:check/build PASS. No confundir mocks HTTP con autorización real; no se aplicó SQL remoto ni se aprobó automáticamente CP-003A.
 

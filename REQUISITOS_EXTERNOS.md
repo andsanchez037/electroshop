@@ -1,5 +1,9 @@
 # REQUISITOS_EXTERNOS.md — Lo que debes preparar fuera de Codex
 
+**Vigencia comercial desde CP-007.** La marca pública es Electro Shop y el escaparate se trabaja en local. Para CP-008 el operador deberá aportar fotos verificadas por SKU y por ángulo, derechos de uso, texto alternativo, especificaciones de origen y datos comerciales aprobados. Las cuentas, envíos, pagos, privacidad y políticas de lanzamiento corresponden a las fases autorizadas del [plan comercial](PROJECT.md#plan-comercial).
+
+Las secciones siguientes registran la preparación del MVP académico concluido en CP-006.
+
 **Proyecto:** Electro Shop, demo universitaria, 26/10/2026.  
 **Objetivo de costo:** $0 USD/mes de infraestructura durante el piloto, sujeto a cuotas y condiciones vigentes. Dominio propio opcional y de pago anual.  
 **Importante:** aquí solo marcamos cuentas o datos que requieren tu participación. **Codex escribe y configura el código**; no debes programar a mano ni compartir contraseñas en chats/commits.
@@ -86,7 +90,7 @@ PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_TU_CLAVE_PUBLICABLE
 - [ ] Confirmar el nombre público de la demo: `Electro Shop` (por defecto).
 - [ ] Si quieren logo real, entregar **SVG/PNG transparente autorizado**. Si no, Codex crea wordmark tipográfico temporal.
 - [ ] Para 16 productos de prueba, se usarán SKUs, nombres, precios y stock **inventados**. No se requiere CSV real.
-- [ ] Confirmar si el profesor exige reparaciones por folio. Si no, quedan como CP-007 opcional.
+- El seguimiento de reparaciones por folio se consideró para el MVP académico y quedó fuera del plan comercial.
 - [ ] Foto de producto y textos de tercero: solo con permiso/licencia; prohibido copiar automáticamente el catálogo de DIP Mecatrónica.
 - [ ] Dirección/WhatsApp/Instagram reales solo si quieren publicar esos datos y se verifica su exactitud; de otro modo demo con placeholders y sin envío real.
 - [ ] Fecha de entrega y rúbrica del curso (si existe): compartirlas con el orquestador para recalibrar CPs, sin detener CP-002.

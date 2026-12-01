@@ -64,7 +64,8 @@ try {
   page.on('pageerror', () => { if (!expectedFailure) errors.push('javascript'); });
   await page.goto('http://127.0.0.1:4323/admin'); await page.getByRole('heading', { name: 'Iniciar sesión', exact: true }).waitFor();
   phase = 'login accessibility';
-  for (const width of [360, 1440]) {
+  const widths = [360, 390, 768, 1024, 1440];
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth));
     await page.addScriptTag({ content: axe.source });
@@ -92,11 +93,19 @@ try {
   await copy.getByRole('heading', { name: 'Acceso no autorizado', exact: true }).waitFor();
   await page.reload(); await page.getByRole('button', { name: 'Nuevo producto', exact: true }).waitFor();
   phase = 'admin UI accessibility';
-  for (const width of [360, 1440]) { await page.setViewportSize({ width, height: 900 }); assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth)); await page.addScriptTag({ content: axe.source }); axeViolations = await page.evaluate(async () => (await globalThis.axe.run()).violations.map(v => v.id)); assert.deepEqual(axeViolations, []); }
+  for (const width of widths) { await page.setViewportSize({ width, height: 900 }); assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth)); await page.addScriptTag({ content: axe.source }); axeViolations = await page.evaluate(async () => (await globalThis.axe.run()).violations.map(v => v.id)); assert.deepEqual(axeViolations, []); }
   phase = 'real create'; await page.getByRole('button', { name: 'Nuevo producto', exact: true }).click();
   await page.getByLabel('SKU', { exact: true }).fill(sku); await page.getByLabel('Nombre', { exact: true }).fill('Producto QA local'); await page.getByLabel('Descripción', { exact: true }).fill('Fixture efímero solo localhost.'); await page.getByLabel('Precio en centavos MXN').fill('12345'); await page.getByLabel('Categoría del producto').selectOption('desarrollo');
   axeViolations = await page.evaluate(async () => (await globalThis.axe.run()).violations.map(v => v.id)); assert.deepEqual(axeViolations, []);
   await page.getByRole('button', { name: 'Guardar producto', exact: true }).click(); await page.getByText('Producto guardado.', { exact: true }).waitFor(); await page.getByRole('heading', { name: 'Producto QA local', exact: true }).waitFor();
+  phase = 'admin product table filters';
+  await page.getByLabel('Buscar producto por nombre o SKU').fill(sku);
+  await page.getByLabel('Filtrar categoría').selectOption('desarrollo');
+  await page.getByLabel('Filtrar existencias').selectOption('empty');
+  await page.getByText('1 resultado', { exact: true }).waitFor();
+  await page.getByLabel('Filtrar existencias').selectOption('available');
+  await page.getByText('No hay productos que mostrar.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).click();
   phase = 'real direct REST update/delete denied';
   const productId = sql(`select id from public.products where sku='${sku}';`);
   const unauthorized = await copy.evaluate(async ({ key, storageKey, productId }) => {
@@ -114,8 +123,9 @@ try {
   await copy.getByRole('heading', { name: 'Iniciar sesión', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'Producto QA local', exact: true }).waitFor();
   await copy.close();
+  phase = 'public stock display';
   const publicPage = await context.newPage();
-  await publicPage.goto(`http://127.0.0.1:4323/producto?sku=${sku}`); await publicPage.getByRole('heading', { name: 'Producto QA local', exact: true }).waitFor(); assert.equal(await publicPage.locator('.stock').textContent(), 'Sin stock demo');
+  await publicPage.goto(`http://127.0.0.1:4323/producto?sku=${sku}`); await publicPage.getByRole('heading', { name: 'Producto QA local', exact: true }).waitFor(); assert.equal(await publicPage.locator('.detail-copy .stock').textContent(), 'Agotado');
   phase = 'real edit and visibility'; await page.getByRole('button', { name: `Editar ${sku}`, exact: true }).click(); await page.getByLabel('Precio en centavos MXN').fill('23456'); await page.getByLabel('Stock demo', { exact: true }).fill('3'); await page.getByLabel('Categoría del producto').selectOption('energia'); await page.getByLabel('Visibilidad del producto').selectOption('false'); await page.getByRole('button', { name: 'Guardar producto', exact: true }).click(); await page.getByText('Producto guardado.', { exact: true }).waitFor(); await page.getByRole('button', { name: `Editar ${sku}`, exact: true }).waitFor();
   assert.equal(sql(`select price_cents || ':' || stock_demo || ':' || category_id || ':' || is_active from public.products where sku='${sku}';`), '23456:3:energia:false');
   await publicPage.reload(); await publicPage.getByRole('heading', { name: 'Producto no encontrado', exact: true }).waitFor();
@@ -134,7 +144,7 @@ try {
   expectedFailure = true; await page.reload(); await page.getByRole('heading', { name: 'Iniciar sesión', exact: true }).waitFor(); expectedFailure = false;
   phase = 'public regression'; await publicPage.goto('http://127.0.0.1:4323/catalogo'); await publicPage.getByText('16 de 16 productos', { exact: true }).waitFor(); await publicPage.getByLabel('Nombre o SKU', { exact: true }).fill('ES-D001'); await publicPage.getByText('1 de 16 productos', { exact: true }).waitFor();
   assert.equal(externalRequests, 0); assert.deepEqual(errors, []);
-  globalThis.console.log('PASS: Auth real local (fallo/login/no admin/admin/logout/refresh rechazado), aislamiento de pestañas y recarga, CRUD/confirmación/visibilidad, REST no admin, revocación, catálogo anónimo y axe login/admin/formulario 360/1440. Sin peticiones externas.');
+  globalThis.console.log('PASS: Auth real local, aislamiento de pestañas y recarga, CRUD, filtros, REST no admin, revocación, catálogo anónimo y axe del login y listado a cinco anchos y del formulario. Sin peticiones externas.');
 } catch {
   globalThis.console.error(`FAIL: admin local smoke en fase ${phase}; logs/credenciales omitidos.`);
   globalThis.console.error(JSON.stringify({ apiStatuses, axeViolations, headings: await lastPage?.locator('h2').allTextContents(), alerts: await lastPage?.getByRole('alert').allTextContents() })); process.exitCode = 1;

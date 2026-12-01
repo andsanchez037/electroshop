@@ -6,7 +6,7 @@ const cartKey = 'electroshop-cart';
 const sku = 'ES-D001';
 const product = 'Placa de desarrollo Nova';
 
-export async function exerciseShopping(browser, site, supabase) {
+export async function exerciseShopping(browser, site, supabase, evidence) {
   for (const width of [360, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
@@ -34,15 +34,59 @@ export async function exerciseShopping(browser, site, supabase) {
       assert.deepEqual(await page.evaluate(async () => (await globalThis.axe.run()).violations.map(item => item.id)), []);
     }
     try {
-      await page.goto(site + '/catalogo?q=' + sku);
+      await page.goto(site);
+      if (width === 360) {
+        const menu = page.locator('.mobile-nav');
+        await menu.locator('summary').press('Enter');
+        assert.ok(await menu.getByRole('link', { name: 'Desarrollo' }).isVisible());
+        await menu.locator('summary').press('Enter');
+      }
+      await page.locator('#categorias').getByRole('link', { name: /^Desarrollo/ }).click();
       await heading(product).waitFor();
-      await page.getByLabel('Cantidad de ' + product).fill('2');
-      await button('Agregar al carrito: ' + product).dblclick();
-      await page.getByRole('link', { name: 'Carrito 2 artículos', exact: true }).waitFor();
+      if (width === 360) {
+        const filters = page.locator('.filters');
+        assert.equal(await filters.getByLabel('Categoría', { exact: true }).isVisible(), false);
+        await filters.locator('summary').click();
+        assert.equal(await filters.getByLabel('Categoría', { exact: true }).inputValue(), 'desarrollo');
+      }
+      const directAdd = button('Agregar al carrito: ' + product);
+      await directAdd.click();
+      const drawer = page.getByRole('dialog', { name: 'Tu carrito' });
+      const closeDrawer = drawer.getByRole('button', { name: 'Cerrar carrito' });
+      await drawer.getByRole('heading', { name: product }).waitFor();
+      assert.equal(await closeDrawer.evaluate(element => element === globalThis.document.activeElement), true);
+      await page.keyboard.press('Shift+Tab');
+      assert.equal(await drawer.evaluate(element => element.contains(globalThis.document.activeElement)), true);
+      await accessibility();
+      if (evidence) await page.screenshot({ path: `${evidence}/carrito-lateral-${width}.png`, animations: 'disabled' });
+      await drawer.getByRole('button', { name: 'Aumentar cantidad de ' + product }).click();
+      await drawer.getByRole('group', { name: 'Cantidad de ' + product }).getByText('2', { exact: true }).waitFor();
+      await drawer.getByRole('button', { name: 'Reducir cantidad de ' + product }).click();
+      await drawer.getByRole('group', { name: 'Cantidad de ' + product }).getByText('1', { exact: true }).waitFor();
+      await drawer.getByRole('button', { name: 'Eliminar ' + product + ' del carrito' }).click();
+      await drawer.getByRole('heading', { name: 'Tu carrito está vacío' }).waitFor();
+      await page.keyboard.press('Escape');
+      await drawer.waitFor({ state: 'hidden' });
+      assert.equal(await directAdd.evaluate(element => element === globalThis.document.activeElement), true);
       await page.getByRole('link', { name: new RegExp(product) }).first().click();
       await heading(product).waitFor();
-      await button('Agregar al carrito: ' + product).press('Enter');
+      assert.equal(await page.getByRole('list', { name: 'Vistas del producto' }).count(), 0);
+      await page.getByLabel('Cantidad de ' + product).fill('2');
+      await button('Agregar al carrito: ' + product).evaluate(element => {
+        element.form.requestSubmit(element);
+        element.form.requestSubmit(element);
+      });
+      await drawer.getByRole('heading', { name: product }).waitFor();
+      await closeDrawer.click();
+      await drawer.waitFor({ state: 'hidden' });
+      await page.getByRole('link', { name: 'Carrito 2 artículos', exact: true }).waitFor();
+      await page.getByRole('link', { name: 'Carrito 2 artículos', exact: true }).press('Enter');
+      await drawer.getByRole('heading', { name: product }).waitFor();
+      await drawer.getByRole('button', { name: 'Aumentar cantidad de ' + product }).click();
+      await drawer.getByRole('group', { name: 'Cantidad de ' + product }).getByText('3', { exact: true }).waitFor();
+      await closeDrawer.click();
       await page.getByRole('link', { name: 'Carrito 3 artículos', exact: true }).click();
+      await drawer.getByRole('link', { name: 'Ver carrito', exact: true }).click();
       await heading(product).waitFor();
       await page.reload();
       await page.getByRole('link', { name: 'Carrito 3 artículos', exact: true }).waitFor();
@@ -68,7 +112,12 @@ export async function exerciseShopping(browser, site, supabase) {
       await accessibility();
       await page.getByRole('link', { name: 'Continuar con el pedido' }).click();
       await button('Continuar a entrega').click();
-      await button('Revisar pedido DEMO').click();
+      if (evidence) {
+        await heading('Datos de entrega').waitFor();
+        await page.evaluate(() => globalThis.scrollTo(0, 0));
+        await page.screenshot({ path: `${evidence}/checkout-${width}.png`, fullPage: true, animations: 'disabled' });
+      }
+      await button('Revisar datos').click();
       await page.getByLabel('Nombre de quien recibe').waitFor();
       assert.equal(await page.getByLabel('Nombre de quien recibe').getAttribute('aria-invalid'), 'true');
       await page.getByLabel('Nombre de quien recibe').fill('Persona ficticia');
@@ -84,10 +133,10 @@ export async function exerciseShopping(browser, site, supabase) {
       const saved = await page.evaluate(() => Object.fromEntries(Object.entries(globalThis.localStorage)));
       assert.deepEqual(saved, { [cartKey]: JSON.stringify({ version: 1, lines: [{ sku, quantity: 8 }] }) });
       assert.equal(await page.evaluate(() => globalThis.sessionStorage.length), 0);
-      await button('Revisar pedido DEMO').click();
+      await button('Revisar datos').click();
       await page.getByText(width === 360 ? /Total revisado: \$2,091\.00 MXN/ : /Total revisado: \$1,992\.00 MXN/).waitFor();
-      await button('Confirmar pedido DEMO').click();
-      await heading('Pedido DEMO confirmado').waitFor();
+      await button('Confirmar simulación').click();
+      await heading('Simulación completada').waitFor();
       assert.equal(await page.getByText(/^DEMO-[A-F0-9-]{36}$/).count(), 1);
       await page.getByText('DEMO: no se procesó ninguna compra, pago ni pedido real.', { exact: true }).waitFor();
       assert.equal(await page.getByText(/persona@example\.test/).count(), 0);
@@ -98,7 +147,7 @@ export async function exerciseShopping(browser, site, supabase) {
       assert.deepEqual(errors, []);
       assert.deepEqual(prohibited, []);
       if (supabase) assert.ok(catalogReads >= 5, 'Se esperaban lecturas reales del catálogo');
-      globalThis.console.log(`PASS: carrito y checkout ${supabase ? 'Supabase local' : 'DEMO'} a ${width}px. Recarga, dos pestañas, ajuste, confirmación, axe y solo red permitida.`);
+      globalThis.console.log(`PASS: inicio, catálogo, ficha, panel de carrito, carrito y checkout ${supabase ? 'Supabase local' : 'simulado'} a ${width}px. Teclado, recarga, dos pestañas, ajuste, confirmación, axe y solo red permitida.`);
     } finally {
       await context.close();
     }

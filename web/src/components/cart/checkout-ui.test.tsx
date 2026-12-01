@@ -25,7 +25,7 @@ describe('Checkout académico', () => {
     const loader = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([product]);
     const { unmount } = render(<Checkout loader={async () => []} />);
     await screen.findByRole('heading', { name: 'Tu carrito está vacío' });
-    expect(screen.queryByRole('button', { name: 'Confirmar pedido DEMO' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmar simulación' })).toBeNull();
     unmount(); seed();
     render(<Checkout loader={loader} />);
     await screen.findByRole('heading', { name: 'El catálogo no está disponible' });
@@ -38,18 +38,18 @@ describe('Checkout académico', () => {
     const user = userEvent.setup();
     render(<Checkout loader={async () => [product]} />);
     await user.click(await screen.findByRole('button', { name: 'Continuar a entrega' }));
-    await user.click(screen.getByRole('button', { name: 'Revisar pedido DEMO' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar datos' }));
     expect(screen.getByLabelText('Nombre de quien recibe').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('Correo de ejemplo').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Escribe un código postal mexicano de 5 dígitos.')).toBeTruthy();
     const entries = { 'Nombre de quien recibe': 'Entrega DEMO', 'Correo de ejemplo': 'entrega@example.test', 'Código postal': '31000',
       Ciudad: 'Chihuahua', Estado: 'Chihuahua', 'Calle, número y colonia': 'Calle de prueba 123' };
     for (const [label, value] of Object.entries(entries)) await user.type(screen.getByLabelText(label, { exact: true }), value);
-    await user.click(screen.getByRole('button', { name: 'Revisar pedido DEMO' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar datos' }));
     expect(screen.getByText(/Calle de prueba 123/)).toBeTruthy();
     expect(screen.getByText(/Total revisado: \$597\.00 MXN/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Confirmar pedido DEMO' }));
-    expect(await screen.findByRole('heading', { name: 'Pedido DEMO confirmado' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Confirmar simulación' }));
+    expect(await screen.findByRole('heading', { name: 'Simulación completada' })).toBeTruthy();
   });
   it('confirma recolección una sola vez y elimina los datos personales y el carrito', async () => {
     seed();
@@ -59,9 +59,9 @@ describe('Checkout académico', () => {
     render(<Checkout loader={loader} />);
     await delivery(user);
     expect(screen.queryByLabelText('Código postal')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Revisar pedido DEMO' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar datos' }));
     expect(screen.getByText(/Total revisado: \$498\.00 MXN/)).toBeTruthy();
-    const button = screen.getByRole('button', { name: 'Confirmar pedido DEMO' });
+    const button = screen.getByRole('button', { name: 'Confirmar simulación' });
     fireEvent.click(button);
     fireEvent.click(button);
     await act(async () => finish([product]));
@@ -78,10 +78,10 @@ describe('Checkout académico', () => {
     const user = userEvent.setup();
     render(<Checkout loader={loader} />);
     await delivery(user);
-    await user.click(screen.getByRole('button', { name: 'Revisar pedido DEMO' }));
-    await user.click(screen.getByRole('button', { name: 'Confirmar pedido DEMO' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar datos' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar simulación' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Cambió el carrito, el precio o la disponibilidad');
-    expect(screen.queryByRole('heading', { name: 'Pedido DEMO confirmado' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Simulación completada' })).toBeNull();
     expect(cart.getSnapshot().lines).toHaveLength(1);
   });
 });

@@ -11,8 +11,11 @@ import { exerciseShopping } from './shopping-smoke.mjs';
 const root = resolve('dist');
 const localSupabase = process.argv.includes('--supabase-local');
 const screenshots = !process.argv.includes('--no-screenshots');
+const reviewScreenshots = screenshots && process.argv.includes('--review-screenshots');
+const widths = [360, 390, 768, 1024, 1440];
+const evidence = reviewScreenshots ? '../docs/evidencia/CP-007-final' : '../docs/evidencia/CP-007';
 const site = 'http://127.0.0.1:4322';
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new globalThis.URL(request.url, 'http://localhost').pathname);
@@ -32,6 +35,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage();
   const errors = [];
+  const networkFailures = [];
   let outside = 0;
   await page.route('**/*', route => {
     const url = new globalThis.URL(route.request().url());
@@ -41,19 +45,35 @@ try {
     return allowed ? route.continue() : route.abort();
   });
   page.on('pageerror', error => errors.push(error.message));
-  if (screenshots) await mkdir('../docs/evidencia/CP-002', { recursive: true });
-  for (const width of [360, 1440]) {
+  page.on('requestfailed', request => {
+    if (request.failure()?.errorText !== 'net::ERR_ABORTED') networkFailures.push(request.resourceType());
+  });
+  page.on('response', response => {
+    if (response.status() >= 400 && response.url() !== site + '/no-existe') networkFailures.push(response.status());
+  });
+  if (screenshots) await mkdir(evidence, { recursive: true });
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     for (const [route, label] of [['/', 'inicio'], ['/catalogo', 'catalogo'], ['/producto?sku=ES-D001', 'producto'], ['/acerca', 'acerca']]) {
       const response = await page.goto(`http://127.0.0.1:4322${route}`);
       assert.equal(response.status(), 200);
       if (label === 'catalogo') await page.getByText('16 de 16 productos').waitFor();
       if (label === 'producto') await page.getByRole('heading', { name: 'Placa de desarrollo Nova' }).waitFor();
+      if (label === 'inicio') {
+        await page.locator('.featured').scrollIntoViewIfNeeded();
+        await page.locator('.home-products .product-card').first().waitFor();
+        assert.equal(await page.locator('.home-products .product-card').count(), 4);
+        await page.evaluate(() => globalThis.document.fonts.ready);
+        assert.ok(await page.evaluate(() => globalThis.document.fonts.check('600 16px "Instrument Sans"')
+          && globalThis.document.fonts.check('500 16px "JetBrains Mono"')));
+      }
       assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), true, `Desbordamiento ${label} ${width}`);
       await page.addScriptTag({ content: axe.source });
       const violations = await page.evaluate(async () => (await globalThis.axe.run()).violations);
       assert.deepEqual(violations.map(item => ({ id: item.id, targets: item.nodes.map(node => node.target) })), [], `Accesibilidad ${label} ${width}`);
-      if (screenshots) await page.screenshot({ path: `../docs/evidencia/CP-002/${label}-${width}.png`, fullPage: true });
+      if (screenshots && [360, 1440].includes(width) && (!reviewScreenshots || label !== 'acerca')) {
+        await page.screenshot({ path: `${evidence}/${label}-${width}.png`, fullPage: true });
+      }
     }
   }
   await page.goto('http://127.0.0.1:4322/');
@@ -66,12 +86,18 @@ try {
   await page.getByText('1 de 16 productos').waitFor();
   await page.getByLabel('Nombre o SKU', { exact: true }).fill('ES-C');
   await page.getByLabel('Categoría', { exact: true }).selectOption('componentes');
-  await page.getByLabel('Solo disponibles demo').check();
+  await page.getByLabel('Solo disponibles', { exact: true }).check();
   await page.getByText('3 de 16 productos').waitFor();
   await page.getByLabel('Nombre o SKU', { exact: true }).fill('inexistente');
   await page.getByRole('heading', { name: 'No encontramos coincidencias' }).waitFor();
   await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
   await page.getByText('16 de 16 productos').waitFor();
+  await page.getByLabel('Ordenar').selectOption('price-asc');
+  assert.match(await page.locator('.product-card').first().innerText(), /ES-E002/);
+  await page.getByLabel('Ordenar').selectOption('price-desc');
+  assert.match(await page.locator('.product-card').first().innerText(), /ES-E001/);
+  await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
+  assert.equal(await page.getByLabel('Ordenar').inputValue(), '');
   await page.getByRole('link', { name: /Placa de desarrollo Nova/ }).click();
   await page.getByRole('heading', { name: 'Placa de desarrollo Nova' }).waitFor();
   assert.equal(await page.getByRole('button', { name: /Agregar al carrito/ }).isEnabled(), true);
@@ -81,11 +107,12 @@ try {
   await page.getByRole('heading', { name: 'Producto no encontrado' }).waitFor();
   await exerciseReleaseRoutes(page, localSupabase);
   assert.equal((await page.goto('http://127.0.0.1:4322/no-existe')).status(), 404);
-  await page.getByRole('heading', { name: 'Esta conexión no existe.' }).waitFor();
+  await page.getByRole('heading', { name: 'Página no encontrada' }).waitFor();
   assert.deepEqual(errors, [], 'Errores JS del navegador');
+  assert.deepEqual(networkFailures, [], 'Fallos de red en rutas y recursos del escaparate');
   assert.equal(outside, 0, 'Solicitudes fuera de los orígenes de prueba');
-  globalThis.console.log(`PASS: 360/1440 px, 4 rutas, axe, búsqueda, filtros, SKU, teclado, 404; sin errores JS.${screenshots ? ' 8 capturas.' : ''}`);
-  await exerciseShopping(browser, site, localSupabase);
+  globalThis.console.log(`PASS: ${widths.join('/')} px, 4 rutas, axe, búsqueda, filtros, orden, SKU, teclado, fuentes y 404.`);
+  await exerciseShopping(browser, site, localSupabase, reviewScreenshots ? evidence : undefined);
 } finally {
   await browser?.close();
   await new Promise(done => server.close(done));
@@ -103,7 +130,7 @@ async function exerciseReleaseRoutes(page, localSupabase) {
   const onConsole = message => { if (message.type() === 'error') consoleErrors++; };
   page.on('console', onConsole);
   try {
-    for (const width of [360, 1440]) {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       for (const [route, ready, noIndex] of routes) {
         assert.equal((await page.goto(site + route))?.status(), 200);
@@ -117,7 +144,7 @@ async function exerciseReleaseRoutes(page, localSupabase) {
         assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'), '/favicon.svg');
         assert.equal(await page.locator('meta[name="robots"][content*="noindex"]').count(), Number(noIndex));
         assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), route);
-        assert.equal(await page.getByRole('button', { name: 'Confirmar pedido DEMO' }).count(), 0);
+        assert.equal(await page.getByRole('button', { name: 'Confirmar simulación' }).count(), 0);
         assert.equal(await page.getByRole('button', { name: 'Nuevo producto' }).count(), 0);
         if (noIndex) {
           await page.addScriptTag({ content: axe.source });
@@ -129,7 +156,7 @@ async function exerciseReleaseRoutes(page, localSupabase) {
     assert.equal(favicon.status(), 200);
     assert.match(favicon.headers()['content-type'] ?? '', /image\/svg\+xml/);
     assert.equal(consoleErrors, 0, 'Errores de consola en carga y recarga');
-    globalThis.console.log('PASS: carga y recarga de catálogo, SKU, carrito, checkout y admin a 360/1440 px; metadatos, favicon y consola.');
+    globalThis.console.log(`PASS: carga y recarga de catálogo, SKU, carrito, checkout y admin a ${widths.join('/')} px; metadatos, favicon y consola.`);
   } finally {
     page.off('console', onConsole);
   }

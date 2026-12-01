@@ -13,7 +13,7 @@ it('ficha obtiene producto desde el mismo loader que catálogo, sin leer fixture
     category: 'energia' as const, price_cents: 5555, stock_demo: 4 }];
   render(<ProductDetail loader={loader} />);
   await screen.findByRole('heading', { name: 'Producto persistente fixture' });
-  expect(screen.getByText('4 unidades de stock demo')).toBeTruthy();
+  expect(screen.getByText('4 unidades disponibles')).toBeTruthy();
 });
 
 it('error de ficha ofrece reintento y nunca presenta el producto ficticio del mismo SKU', async () => {
