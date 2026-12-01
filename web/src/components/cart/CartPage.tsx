@@ -9,7 +9,6 @@ export default function CartPage() {
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const heading = useRef<HTMLHeadingElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const clearButton = useRef<HTMLButtonElement>(null);
   const pending = useRef(false);
@@ -25,7 +24,7 @@ export default function CartPage() {
       if (restoreFocus || sku) {
         requestAnimationFrame(() => {
           const next = sku ? document.getElementById(`cart-remove-${sku}`) : null;
-          (next ?? heading.current)?.focus();
+          (next ?? document.getElementById('cart-page-title'))?.focus();
         });
       }
     } finally { pending.current = false; }
@@ -33,7 +32,6 @@ export default function CartPage() {
   const reviewed = reconcileCart(lines, catalog.products);
   const blocked = reviewed.some(line => line.issue);
   return <>
-    <h1 className="page-title shop-title" ref={heading} tabIndex={-1}>Tu carrito</h1>
     <p className="shop-fine-print">{catalog.products.some(product => product.commercialStock !== undefined) ? 'Importes sujetos a confirmación al finalizar el pedido.' : 'Precios y existencias de referencia.'}</p>
     {memoryOnly && <p className="notice">El navegador bloquea el guardado. Tu carrito podría perderse al salir de esta página.</p>}
     {repaired && <p className="notice">Omitimos selecciones guardadas que no se pudieron recuperar.</p>}

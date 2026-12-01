@@ -4,6 +4,7 @@ import { categories } from './catalog';
 import { fieldsFor, parseAdminProduct, validateProduct, type AdminCategory, type AdminProduct, type ProductDraft } from './admin-product';
 import { openAdminSessionStore } from './admin-session';
 import { requestMedia, type MediaAction } from './admin-media';
+import type { CommercialRequest } from './admin-commerce';
 import { parseSpecifications } from './commercial';
 
 export interface AdminSession { userId: string }
@@ -17,6 +18,7 @@ export interface AdminGateway {
   listCategories(): Promise<AdminCategory[]>;
   saveProduct(value: ProductDraft, id?: string): Promise<void>;
   deleteProduct(id: string): Promise<void>;
+  manageCommerce?: CommercialRequest;
   manageMedia?(product: string, action: MediaAction, signal?: AbortSignal): Promise<unknown>;
 }
 export class AdminAccessError extends Error {
@@ -98,6 +100,35 @@ export function gatewayFor(client: SupabaseClient): AdminGateway {
       if (error?.code === '23503') throw new AdminOperationError('Retira las fotos y completa las operaciones pendientes antes de eliminar el producto.');
       if (error) failure(error);
       if (data?.length !== 1) throw new AdminAccessError();
+    },
+    async manageCommerce<T>(payload: import('./admin-commerce').CommercialPayload, endpoint?: 'commercial-stock', signal?: AbortSignal) {
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session) throw new AdminAccessError();
+      const response = await fetch('/.netlify/functions/' + (endpoint ?? 'commercial-admin'), {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token },
+        body: JSON.stringify(payload), signal: signal ?? AbortSignal.timeout(15000), cache: 'no-store', referrerPolicy: 'no-referrer',
+      });
+      if (response.status === 401 || response.status === 403) throw new AdminAccessError();
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        switch (body.error) {
+          case 'commercial_admin_not_configured': case 'commercial_disabled':
+            throw new AdminOperationError('La infraestructura comercial aún no está configurada.');
+          case 'provider_unavailable':
+            throw new AdminOperationError('Proveedor de pagos no disponible. La conciliación quedó registrada para revisión.');
+          case 'provider_mismatch':
+            throw new AdminOperationError('El pago verificado no corresponde a esta orden.');
+          case 'request_conflict':
+            throw new AdminOperationError('La operación ya se registró con otros datos. Actualiza el panel.');
+          case 'invalid_input':
+            throw new AdminOperationError('La operación no es válida con los datos o el estado actual. Revisa las cantidades y los filtros.');
+          case 'not_found':
+            throw new AdminOperationError('No se encontró el registro solicitado.');
+          default:
+            throw new AdminOperationError('No pudimos completar la operación comercial. Intenta de nuevo.');
+        }
+      }
+      return (endpoint ? { result: body } : body) as { result: T; provider?: boolean };
     },
     async manageMedia(product, action, signal) {
       const { data, error } = await client.auth.getSession();

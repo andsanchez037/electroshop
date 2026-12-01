@@ -104,3 +104,5 @@ html:has(.cart-drawer[open]) { overflow: hidden; }
 .guest-address { border: 0; padding: 0; margin: 1.5rem 0; min-inline-size: 0; }
 .guest-address legend { font-weight: 700; margin-block-end: .75rem; }
 .tracking-panel { max-inline-size: 48rem; }
+
+.order-summary .receipt-items small { display: block; }

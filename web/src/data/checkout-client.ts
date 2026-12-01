@@ -4,7 +4,7 @@ export interface Settings { enabled: boolean; pickup: boolean; manual: boolean; 
 export interface Line { sku: string; name: string; quantity: number; unit_cents: number }
 export interface Quote { currency: 'MXN'; subtotal_cents: number; total_cents: number; delivery_cents: number; items: Line[] }
 export interface Order extends Quote {
-  reference: string; payment: string; fulfillment: string; created_at: string; expires_at: string; resume_allowed: boolean;
+  reference: string; payment: string; fulfillment: string; created_at: string; expires_at: string; resume_allowed: boolean; simulation?: boolean;
 }
 
 export class CheckoutError extends Error {

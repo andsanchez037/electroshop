@@ -10,6 +10,8 @@ CP-009 incorpora pedidos privados, reserva transaccional e inventario verificabl
 
 CP-010 agrega checkout invitado, pago alojado y seguimiento privado mediante enlace. La simulación se conserva sin habilitación comercial del servidor. Desde `web/`, ejecuta `node scripts/test-checkout-browser.mjs` para probar el flujo con Supabase local y un proveedor simulado. [Entrega](docs/CP010_HANDOFF.md) · [Configuración de Mercado Pago](docs/CP010_MERCADOPAGO_SETUP.md)
 
+CP-011 agrega a `/admin` resumen, inventario físico, pedidos, pagos y clientes. La preparación exige pago verificado y termina en listo para despacho. Para repetir el recorrido local con datos sintéticos, aplica las migraciones al Supabase local y ejecuta `node scripts/test-checkout-browser.mjs --admin` desde `web/`. [Entrega CP-011](docs/CP011_HANDOFF.md) · [Continuidad comercial](docs/CP011_COMMERCIAL_CHECKPOINT.md) · [Configuración externa](docs/COMMERCIAL_EXTERNAL_SETUP.md)
+
 ## Ejecutar en Windows / VS Code
 
 Requisitos: Node >=22.23.4 (verificado con 24.6.0), npm y Git. Abre la raíz del repositorio en VS Code:

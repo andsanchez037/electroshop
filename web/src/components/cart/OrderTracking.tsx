@@ -82,6 +82,7 @@ export default function OrderTracking() {
     && Date.parse(order.expires_at) > Date.now();
   const terminal = ['rejected', 'cancelled', 'refunded'].includes(order.payment) || order.fulfillment === 'cancelled';
   return <section className="shop-panel shop-receipt tracking-panel">
+    {order.simulation && <p className="notice">Entorno de prueba. Los pagos mostrados aquí no son cobros comerciales.</p>}
     <h2 aria-live="polite">{payments[order.payment] ?? payments.unknown}</h2>
     <p><strong>{order.reference}</strong> · <time dateTime={order.created_at}>{date.format(new Date(order.created_at))}</time></p>
     <OrderLines items={order.items} />

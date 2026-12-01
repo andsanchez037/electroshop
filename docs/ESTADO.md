@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-11-30
 
-**Estado general:** CP-007 está publicado en producción en `d51227e`. CP-008 agrega catálogo comercial, fotografías y temas en la rama local `cp-008-commercial-catalog`. [Checkpoint de continuidad](CP008_CHECKPOINT.md) · [Historial CP-007](CP007_CHECKPOINT.md)
+**Estado general:** CP-007 está publicado en `d51227e`. CP-008 a CP-011 completaron la implementación local para revisión. [Continuidad comercial](CP011_COMMERCIAL_CHECKPOINT.md) · [Historial CP-007](CP007_CHECKPOINT.md)
 
 La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling y cero en dependencias de producción. El seguimiento de tooling queda fuera del cierre de CP-006.
 
@@ -18,6 +18,7 @@ La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling
 | CP-008 | Revisión local | Codex | Temas, ficha comercial y administración de fotografías |
 | CP-009 | Revisión local | Codex | Pedidos, inventario independiente y reservas |
 | CP-010 | Revisión local · BLOCKED_EXTERNAL para proveedor real | Codex | Checkout invitado y seguimiento |
+| CP-011 | Revisión local | Codex | Administración, preparación, stock y conciliación |
 
 ## Bitácora (Codex debe agregar entradas sin borrar historial)
 
@@ -268,3 +269,9 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Checkout invitado, Functions de preferencia y webhook, estado privado y proyección de stock comercial.
 - Check, lint, 132 Vitest, build y smoke DEMO aprobados. 161 pgTAP locales, incluidos 28 de pagos.
 - Edge y axe verificaron cuatro flujos de invitado con Supabase local y proveedor simulado. 16 capturas separadas. Proveedor y Netlify alojados pendientes de validación. [Entrega](CP010_HANDOFF.md) · [Continuidad](CP010_CHECKPOINT.md)
+
+### 2026-11-30 — CP-011 / PASS LOCAL
+- Módulos de resumen, catálogo, stock, pedidos, pagos y clientes. Preparación, conciliación y auditoría en Functions y PostgreSQL.
+- Check, lint, 141 Vitest, seed, build, smoke DEMO y 205 pgTAP aprobados. Auditoría npm completa y de producción con cero alertas tras actualizaciones compatibles.
+- Edge y axe verificaron cuatro recorridos completos en ambas anchuras y temas, con Supabase local y proveedor simulado. Auth, aislamiento, medios simulados y limpieza local comprobados.
+- Mercado Pago, Cloudinary y Functions alojadas siguen pendientes de validación externa. [Entrega](CP011_HANDOFF.md) · [Continuidad comercial](CP011_COMMERCIAL_CHECKPOINT.md)

@@ -246,7 +246,7 @@ export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch
       p_request: input.action === 'get' ? {} : checkoutInput(input, false),
       p_config: config.pricing,
     }, fetcher);
-    return jsonResponse(result);
+    return jsonResponse(input.action === 'get' ? { ...record(result), simulation: config.mode !== 'live' } : result);
   });
 }
 

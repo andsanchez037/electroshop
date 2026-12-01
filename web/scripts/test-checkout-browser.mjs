@@ -11,7 +11,9 @@ import axe from 'axe-core';
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { isLocalDocker } from './db-test-results.mjs';
-import { configFrom, createCheckoutHandler } from '../netlify/lib/commerce.ts';
+import { adminRequest, setupAdminFixture, createVerifiedInventory, verifyAdminFlow } from './commercial-admin-browser.mjs';
+import { createCommercialAdminHandler } from '../netlify/lib/commercial-admin.ts';
+import { configFrom, createCheckoutHandler, createStockHandler, createExpiryHandler } from '../netlify/lib/commerce.ts';
 import { createPaymentHandler, createWebhookHandler } from '../netlify/lib/checkout-pro.ts';
 
 const root = fileURLToPath(new globalThis.URL('../', import.meta.url));
@@ -24,7 +26,8 @@ const sql = (statement) => {
   if (result.status !== 0) throw new Error('Synthetic SQL failed; output withheld.');
   return result.stdout.trim();
 };
-assert.equal(process.argv.length, 2, 'This test takes no arguments or remote destinations');
+const full = process.argv.length === 3 && process.argv[2] === '--admin';
+assert.ok(process.argv.length === 2 || full, 'Only the local --admin scenario is accepted');
 const docker = run('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
 assert.ok(isLocalDocker(process.env.DOCKER_HOST || docker.stdout?.trim() || ''));
 assert.equal(run('docker', ['inspect', '--format', '{{ index .Config.Labels "com.supabase.cli.project" }}', 'supabase_db_electroshop-local']).stdout.trim(), 'electroshop-local');
@@ -49,6 +52,7 @@ const cfg = configFrom({
   COMMERCE_SUPABASE_URL: keys.API_URL, COMMERCE_SUPABASE_PUBLISHABLE_KEY: keys.PUBLISHABLE_KEY,
   COMMERCE_SUPABASE_SERVER_KEY: keys.SECRET_KEY || keys.SERVICE_ROLE_KEY, COMMERCE_RATE_SECRET: randomBytes(32).toString('hex'),
   COMMERCE_TAX_MODE: 'included', COMMERCE_PICKUP_ENABLED: 'true', COMMERCE_MANUAL_DELIVERY_CENTS: '7500',
+  COMMERCE_EXPIRY_SECRET: randomBytes(32).toString('hex'),
 });
 assert.ok(cfg);
 const preferenceOrders = new Map();
@@ -72,16 +76,37 @@ const checkoutRuntime = {
     redirect(url) { assert.equal(url, site + '/pedido/?status=approved'); return url; },
   },
 };
+function requestJson(path, body, authorization) {
+  return globalThis.fetch(site + '/.netlify/functions/' + path, {
+    method: 'POST', headers: { origin: site, 'content-type': 'application/json', ...(authorization && { authorization }) },
+    body: JSON.stringify(body),
+  });
+}
+function paymentNotification(id) {
+  const stamp = String(Date.now());
+  const requestId = 'synthetic-' + randomUUID();
+  const manifest = 'id:' + id + ';request-id:' + requestId + ';ts:' + stamp + ';';
+  const signature = createHmac('sha256', checkoutRuntime.webhookSecret).update(manifest).digest('hex');
+  return () => globalThis.fetch(site + '/.netlify/functions/webhook-mp?data.id=' + id + '&type=payment', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-request-id': requestId, 'x-signature': 'ts=' + stamp + ',v1=' + signature },
+    body: JSON.stringify({ type: 'payment', data: { id } }),
+  });
+}
+
 const checkout = createCheckoutHandler(cfg);
 const pay = createPaymentHandler(checkoutRuntime);
 const webhook = createWebhookHandler(checkoutRuntime);
+const administer = createCommercialAdminHandler(cfg, checkoutRuntime);
+const stock = createStockHandler(cfg);
+const expire = createExpiryHandler(cfg);
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png' };
 const server = createServer(async (incoming, res) => {
   try {
     const url = new globalThis.URL(incoming.url, site);
     const handler = url.pathname === '/commerce-settings.json' || url.pathname.endsWith('/commercial-checkout') ? checkout
-      : url.pathname.endsWith('/crear-pago') ? pay : url.pathname.endsWith('/webhook-mp') ? webhook : undefined;
+      : url.pathname.endsWith('/crear-pago') ? pay : url.pathname.endsWith('/webhook-mp') ? webhook : url.pathname.endsWith('/commercial-admin') ? administer
+        : url.pathname.endsWith('/commercial-stock') ? stock : url.pathname.endsWith('/commercial-expire') ? expire : undefined;
     if (handler) {
       const chunks = [];
       for await (const chunk of incoming) chunks.push(chunk);
@@ -99,18 +124,40 @@ const server = createServer(async (incoming, res) => {
     res.end(await readFile(file));
   } catch { res.writeHead(404); res.end(); }
 });
-const product = randomUUID();
-const sku = 'QA-COMMERCE-' + product.slice(0, 8).toUpperCase();
+const tag = randomUUID();
+let product = tag;
+let fixture, lastAdmin, lastOrder, lastPayment;
+const sku = 'QA-COMMERCE-' + tag.slice(0, 8).toUpperCase();
 let browser;
 let stage = 'fixtures';
-const ids = 'select order_id from electroshop_private.order_items where product_id=' + "'" + product + "'";
 try {
-  sql("begin; insert into public.products(id,sku,name,description,category_id,price_cents,is_active,catalog_status,stock_demo)" +
+  if (!full) sql("begin; insert into public.products(id,sku,name,description,category_id,price_cents,is_active,catalog_status,stock_demo)" +
     " values ('" + product + "','" + sku + "','Módulo de prueba comercial','Fixture sintético','componentes',12500,true,'verified',0);" +
     "insert into electroshop_private.inventory(product_id,physical) values ('" + product + "',4); commit;");
   await new Promise((done, fail) => { server.once('error', fail); server.listen(4331, '127.0.0.1', done); });
   browser = await chromium.launch({ channel: 'msedge', headless: true });
-  const dest = resolve(repo, 'docs/evidencia/CP-010');
+  if (full) {
+    stage = 'administrator verifies product and stocks real inventory';
+    fixture = setupAdminFixture(sql);
+    const setup = await browser.newPage({ viewport: { width: 1440, height: 950 } });
+    await setup.route('**/*', route => {
+      const target = new globalThis.URL(route.request().url());
+      return [site, keys.API_URL].includes(target.origin) ? route.continue() : route.abort();
+    });
+    await fixture.login(setup, site);
+    await createVerifiedInventory(setup, sku);
+    product = sql("select id from public.products where sku='" + sku + "';");
+    assert.match(product, /^[a-f0-9-]{36}$/);
+    const adjust = (delta) => adminRequest(setup, { product, delta, operation: randomUUID(), reason: 'Synthetic stock race' }, 'commercial-stock');
+    const concurrent = await Promise.all([adjust(-3), adjust(-3)]);
+    assert.deepEqual(concurrent.map(item => item.status).sort(), [200, 400]);
+    assert.equal((await adjust(3)).status, 200);
+    await setup.close();
+    const denied = await globalThis.fetch(site + '/.netlify/functions/commercial-admin', { method: 'POST',
+      headers: { origin: site, 'content-type': 'application/json' }, body: '{"action":"orders"}' });
+    assert.equal(denied.status, 401);
+  }
+  const dest = resolve(repo, full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
   mkdirSync(dest, { recursive: true });
   const evidence = async (page, pageName, width, theme) => {
     assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), pageName);
@@ -125,7 +172,7 @@ try {
     await context.addInitScript((preference) => globalThis.localStorage.setItem('electroshop-theme', preference), theme);
     await context.route('**/*', route => {
       const target = new globalThis.URL(route.request().url());
-      if (target.origin === site || (target.origin === keys.API_URL && target.pathname.startsWith('/rest/v1/'))) return route.continue();
+      if (target.origin === site || (target.origin === keys.API_URL && (target.pathname.startsWith('/rest/v1/') || (full && target.pathname.startsWith('/auth/v1/'))))) return route.continue();
       errors.push('external network');
       return route.abort();
     });
@@ -160,17 +207,16 @@ try {
     assert.equal(await page.locator('meta[name="referrer"]').getAttribute('content'), 'no-referrer');
     await evidence(page, 'verificacion', width, theme);
     const last = [...preferenceOrders.values()].at(-1).order;
-    const id = String(10000000000 + Number.parseInt(product.slice(0, 8), 16) + observations.size);
+    const id = String(10000000000 + Number.parseInt(tag.slice(0, 8), 16) + observations.size);
     observations.set(id, { id, reference: last.reference, cents: last.total_cents, refund: 0, state: 'approved', observed: new Date().toISOString() });
-    const stamp = String(Date.now());
-    const requestId = 'synthetic-' + randomUUID();
-    const manifest = 'id:' + id + ';request-id:' + requestId + ';ts:' + stamp + ';';
-    const signature = createHmac('sha256', checkoutRuntime.webhookSecret).update(manifest).digest('hex');
-    const notify = () => globalThis.fetch(site + '/.netlify/functions/webhook-mp?data.id=' + id + '&type=payment', {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-request-id': requestId, 'x-signature': 'ts=' + stamp + ',v1=' + signature },
-      body: JSON.stringify({ type: 'payment', data: { id } }),
-    });
+    const notify = paymentNotification(id);
     stage = 'verified webhook';
+    if (full) {
+      const correct = observations.get(id);
+      observations.set(id, { ...correct, cents: correct.cents + 1 });
+      assert.equal((await notify()).status, 400);
+      observations.set(id, correct);
+    }
     assert.equal((await notify()).status, 200);
     assert.equal((await notify()).status, 200);
     await page.getByRole('button', { name: 'Actualizar estado' }).click();
@@ -183,11 +229,85 @@ try {
     await guest.getByRole('heading', { name: 'Pago confirmado' }).waitFor();
     assert.ok(!guest.url().includes('#'));
     assert.equal(await guest.getByText('buyer@example.invalid').count(), 0);
+    if (full) {
+      stage = 'admin reviews the order and prepares dispatch ' + width + ' ' + theme;
+      const admin = await context.newPage();
+      admin.setDefaultTimeout(15000);
+      admin.on('pageerror', () => errors.push('admin page exception'));
+      await fixture.login(admin, site);
+      await verifyAdminFlow(admin, last.reference, sku, (tab, name) => evidence(tab, name, width, theme));
+      await guest.getByRole('button', { name: 'Actualizar estado' }).click();
+      await guest.getByText('Listo para despacho', { exact: true }).waitFor();
+      lastAdmin = admin;
+      lastOrder = last;
+      lastPayment = id;
+    }
     assert.deepEqual(errors, []);
-    await context.close();
+    if (!full || width !== 1440 || theme !== 'dark') await context.close();
   }
   stage = 'allocation';
   assert.equal(sql("select physical||':'||reserved from electroshop_private.inventory where product_id='" + product + "';"), '0:0');
+  if (full) {
+    stage = 'audited refund reconciliation and membership revocation';
+    const order = lastOrder.reference;
+    const request = { action: 'refund_request', reference: order, operation: randomUUID(), note: 'Synthetic refund review' };
+    assert.equal((await adminRequest(lastAdmin, request)).body.result.payment, 'approved');
+    const invalid = { action: 'reconcile', reference: order, paymentId: '99999999999', operation: randomUUID() };
+    assert.equal((await adminRequest(lastAdmin, invalid)).status, 503);
+    const payment = observations.get(lastPayment);
+    observations.set(lastPayment, { ...payment, state: 'refunded', refund: payment.cents, observed: new Date().toISOString() });
+    const recover = { ...invalid, paymentId: lastPayment, operation: randomUUID() };
+    assert.equal((await adminRequest(lastAdmin, recover)).body.result, 'recorded');
+    assert.equal((await adminRequest(lastAdmin, recover)).body.result, 'duplicate');
+    assert.equal(sql("select physical from electroshop_private.inventory where product_id='" + product + "';"), '0');
+    stage = 'failure and reservation recovery with local Functions';
+    const draft = () => ({
+      action: 'start', items: [{ sku, quantity: 1 }], method: 'pickup', name: 'Fixture',
+      email: 'buyer@example.invalid', token: randomBytes(32).toString('hex'), key: randomUUID(), total: 12500,
+    });
+    assert.equal((await requestJson('crear-pago', draft())).status, 409);
+    assert.equal((await requestJson('crear-pago', { ...draft(), email: 'invalid' })).status, 400);
+    assert.equal((await adminRequest(lastAdmin, { product, delta: 3, operation: randomUUID(), reason: 'Synthetic failure fixtures' }, 'commercial-stock')).status, 200);
+    const declined = draft();
+    const declinedLink = await requestJson('crear-pago', declined);
+    assert.equal(declinedLink.status, 200);
+    const declinedOrder = await declinedLink.json();
+    const declineId = String(Number(lastPayment) + 100);
+    observations.set(declineId, { id: declineId, reference: declinedOrder.reference, cents: 12500, refund: 0, state: 'rejected', observed: new Date().toISOString() });
+    assert.equal((await paymentNotification(declineId)()).status, 200);
+    const guestState = async (token) => (await (await requestJson('commercial-checkout', { action: 'get', token })).json());
+    assert.equal((await guestState(declined.token)).payment, 'rejected');
+    assert.equal((await guestState(declined.token)).fulfillment, 'cancelled');
+    const abandoned = draft();
+    assert.equal((await requestJson('crear-pago', abandoned)).status, 200);
+    const abandonedOrder = await guestState(abandoned.token);
+    sql("update electroshop_private.orders set expires_at=clock_timestamp()-interval '1 second' where reference='" + abandonedOrder.reference + "';");
+    assert.equal(sql("select count(*) from electroshop_private.orders where reference<>'" + abandonedOrder.reference +
+      "' and fulfillment_state='awaiting_payment' and expires_at<=clock_timestamp();"), '0');
+    const expiry = await requestJson('commercial-expire', {}, 'Bearer ' + cfg.expireSecret);
+    assert.equal(expiry.status, 200);
+    assert.equal((await expiry.json()).released, 1);
+    assert.equal((await guestState(abandoned.token)).fulfillment, 'cancelled');
+    for (const offset of [101, 102]) {
+      const id = String(Number(lastPayment) + offset);
+      observations.set(id, { id, reference: abandonedOrder.reference, cents: 12500, refund: 0, state: 'approved', observed: new Date().toISOString() });
+      assert.equal((await paymentNotification(id)()).status, 200);
+      assert.equal((await guestState(abandoned.token)).fulfillment, 'manual_review');
+    }
+    const cancellable = draft();
+    const cancelRef = sql("select public.commercial_guest('create','" + cancellable.token + "','" + cancellable.key +
+      "',jsonb_build_object('method','pickup','name','Fixture','email','buyer@example.invalid','items'," +
+      "jsonb_build_array(jsonb_build_object('sku','" + sku + "','quantity',1))),'{\"pickup\":true,\"reservation_minutes\":20}')->>'reference';");
+    const cancelled = await adminRequest(lastAdmin, { action: 'cancel', reference: cancelRef, operation: randomUUID(), note: 'Synthetic cancellation' });
+    assert.equal(cancelled.body.result.fulfillment, 'cancelled');
+    assert.equal(sql("select physical||':'||reserved from electroshop_private.inventory where product_id='" + product + "';"), '3:0');
+    fixture.revoke();
+    assert.equal((await adminRequest(lastAdmin, { action: 'detail', reference: order })).status, 403);
+    await lastAdmin.getByRole('navigation', { name: 'Navegación administrativa' }).getByRole('button', { name: 'Resumen' }).click();
+    await lastAdmin.getByRole('heading', { name: 'Acceso no autorizado' }).waitFor();
+    globalThis.console.log('PASS: Local failure flows covered invalid checkout, insufficient stock, rejection, expiry, late and conflicting approvals, cancellation and revocation.');
+    globalThis.console.log('PASS: Authorized admin created the verified product and stock, reviewed four orders and advanced them to ready for dispatch. Concurrent stock edits, private reads, role revocation, failed reconciliation and synthetic refund passed. 36 screenshots.');
+  }
   globalThis.console.log('PASS: Four local browser flows across desktop/mobile and light/dark. Verified synthetic webhooks, stock allocations, cart timing, guest privacy and axe. 16 screenshots.');
 } catch (error) {
   globalThis.console.error('Commercial smoke failed at ' + stage + '.');
@@ -195,12 +315,20 @@ try {
 } finally {
   await browser?.close();
   if (server.listening) await new Promise((done) => server.close(done));
-  const orderKeys = 'select id from electroshop_private.orders where id in (' + ids + ')';
+  product = sql("select id from public.products where sku='" + sku + "';") || product;
+  const orderKeys = "select order_id as id from electroshop_private.order_items where product_id='" + product + "'";
   const orderIds = sql('select id from (' + orderKeys + ') matched;').split(/\r?\n/).filter(Boolean);
-  sql('begin; delete from electroshop_private.payment_events where provider_id in (select provider_id from electroshop_private.payments where order_id in (' + orderKeys + '));' +
+  sql('begin; delete from electroshop_private.payment_events where provider=\'mock\' and provider_id in (select provider_id from electroshop_private.payments where order_id in (' + orderKeys + '));' +
     ['payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
       .map((table) => 'delete from electroshop_private.' + table + ' where order_id in (' + orderKeys + ');').join('') +
     'delete from electroshop_private.orders where id::text in (' +
-    orderIds.map((id) => "'" + id + "'").concat("''").join(',') + "); delete from electroshop_private.inventory where product_id='" +
-    product + "'; delete from public.products where id='" + product + "'; commit;");
+    orderIds.map((id) => "'" + id + "'").concat("''").join(',') + "); delete from electroshop_private.inventory_movements where product_id='" +
+    product + "'; delete from electroshop_private.commercial_audit where product_id='" + product +
+    "'; delete from electroshop_private.inventory where product_id='" + product +
+    "'; delete from public.products where id='" + product + "'; commit;");
+  const buckets = ['checkout','new-payment','availability','commercial-admin','stock'].map(scope =>
+    createHmac('sha256', cfg.rateSecret).update(scope + ':127.0.0.1').digest('hex'));
+  sql('delete from electroshop_private.commercial_rate where bucket in (' +
+    buckets.map(bucket => "decode('" + bucket + "','hex')").join(',') + ');');
+  fixture?.cleanup();
 }

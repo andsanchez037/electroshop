@@ -10,7 +10,7 @@ import { EmptyCart } from './CartContent';
 
 export function OrderLines({ items }: { items: Line[] }) {
   return <ul className="receipt-items" aria-label="Productos del pedido">{items.map(item => <li key={item.sku}>
-    <span>{item.quantity} × {item.name}<small>{item.sku}</small></span>
+    <span>{item.quantity} × {item.name}{' '}<small>{item.sku}</small></span>
     <strong>{formatCents(item.unit_cents * item.quantity)}</strong>
   </li>)}</ul>;
 }
