@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Product } from '../data/catalog';
+import { deliveryAsset } from '../data/commercial';
 import ProductArt from './ProductArt';
 
 export interface ProductImageAsset {
@@ -8,10 +9,10 @@ export interface ProductImageAsset {
   width: number;
   height: number;
   srcSet?: string;
+  enlarged?: string;
 }
 
-const mediaBySku: Readonly<Partial<Record<string, readonly ProductImageAsset[]>>> = {};
-export const productImages = (sku: string) => mediaBySku[sku] ?? [];
+export const productImages = (product: Product): readonly ProductImageAsset[] => product.media?.map(deliveryAsset) ?? [];
 
 export default function ProductImage({ product, asset, sizes, eager = false }: {
   product: Product;

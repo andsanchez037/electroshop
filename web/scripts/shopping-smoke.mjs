@@ -6,7 +6,7 @@ const cartKey = 'electroshop-cart';
 const sku = 'ES-D001';
 const product = 'Placa de desarrollo Nova';
 
-export async function exerciseShopping(browser, site, supabase, evidence) {
+export async function exerciseShopping(browser, site, supabase, evidence, dark = false) {
   for (const width of [360, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
@@ -35,6 +35,7 @@ export async function exerciseShopping(browser, site, supabase, evidence) {
     }
     try {
       await page.goto(site);
+      if (dark) await page.getByRole('combobox',{name:'Tema',exact:true}).selectOption('dark');
       if (width === 360) {
         const menu = page.locator('.mobile-nav');
         await menu.locator('summary').press('Enter');
@@ -58,7 +59,7 @@ export async function exerciseShopping(browser, site, supabase, evidence) {
       await page.keyboard.press('Shift+Tab');
       assert.equal(await drawer.evaluate(element => element.contains(globalThis.document.activeElement)), true);
       await accessibility();
-      if (evidence) await page.screenshot({ path: `${evidence}/carrito-lateral-${width}.png`, animations: 'disabled' });
+      if (evidence) await page.screenshot({ path: `${evidence}/carrito-lateral-${dark?'oscuro-':''}${width}.png`, animations: 'disabled' });
       await drawer.getByRole('button', { name: 'Aumentar cantidad de ' + product }).click();
       await drawer.getByRole('group', { name: 'Cantidad de ' + product }).getByText('2', { exact: true }).waitFor();
       await drawer.getByRole('button', { name: 'Reducir cantidad de ' + product }).click();
@@ -115,7 +116,7 @@ export async function exerciseShopping(browser, site, supabase, evidence) {
       if (evidence) {
         await heading('Datos de entrega').waitFor();
         await page.evaluate(() => globalThis.scrollTo(0, 0));
-        await page.screenshot({ path: `${evidence}/checkout-${width}.png`, fullPage: true, animations: 'disabled' });
+        await page.screenshot({ path: `${evidence}/checkout-${dark?'oscuro-':''}${width}.png`, fullPage: true, animations: 'disabled' });
       }
       await button('Revisar datos').click();
       await page.getByLabel('Nombre de quien recibe').waitFor();
@@ -131,7 +132,8 @@ export async function exerciseShopping(browser, site, supabase, evidence) {
       }
       await accessibility();
       const saved = await page.evaluate(() => Object.fromEntries(Object.entries(globalThis.localStorage)));
-      assert.deepEqual(saved, { [cartKey]: JSON.stringify({ version: 1, lines: [{ sku, quantity: 8 }] }) });
+      const settings = dark ? {'electroshop-theme':'dark'} : {};
+      assert.deepEqual(saved, {...settings, [cartKey]: JSON.stringify({ version: 1, lines: [{ sku, quantity: 8 }] }) });
       assert.equal(await page.evaluate(() => globalThis.sessionStorage.length), 0);
       await button('Revisar datos').click();
       await page.getByText(width === 360 ? /Total revisado: \$2,091\.00 MXN/ : /Total revisado: \$1,992\.00 MXN/).waitFor();
@@ -140,14 +142,15 @@ export async function exerciseShopping(browser, site, supabase, evidence) {
       assert.equal(await page.getByText(/^DEMO-[A-F0-9-]{36}$/).count(), 1);
       await page.getByText('DEMO: no se procesó ninguna compra, pago ni pedido real.', { exact: true }).waitFor();
       assert.equal(await page.getByText(/persona@example\.test/).count(), 0);
-      assert.equal(await page.evaluate(() => globalThis.localStorage.length + globalThis.sessionStorage.length), 0);
+      assert.deepEqual(await page.evaluate(() => Object.fromEntries(Object.entries(globalThis.localStorage))),settings);
+      assert.equal(await page.evaluate(() => globalThis.sessionStorage.length),0);
       await accessibility();
       await page.reload();
       await heading('Tu carrito está vacío').waitFor();
       assert.deepEqual(errors, []);
       assert.deepEqual(prohibited, []);
       if (supabase) assert.ok(catalogReads >= 5, 'Se esperaban lecturas reales del catálogo');
-      globalThis.console.log(`PASS: inicio, catálogo, ficha, panel de carrito, carrito y checkout ${supabase ? 'Supabase local' : 'simulado'} a ${width}px. Teclado, recarga, dos pestañas, ajuste, confirmación, axe y solo red permitida.`);
+      globalThis.console.log(`PASS: inicio, catálogo, ficha, panel de carrito, carrito y checkout ${supabase ? 'Supabase local' : 'simulado'} a ${width}px (${dark?'oscuro':'claro'}). Teclado, recarga, dos pestañas, ajuste, confirmación, axe y solo red permitida.`);
     } finally {
       await context.close();
     }

@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-11-30
 
-**Estado general:** CP-006 conserva el MVP académico publicado y aceptado el 30 de noviembre de 2026. CP-007 prepara el rediseño comercial en la rama local `cp-007-commercial-redesign`. [Checkpoint de continuidad](CP007_CHECKPOINT.md) · [Historial CP-006](CP006_CHECKPOINT.md)
+**Estado general:** CP-007 está publicado en producción en `d51227e`. CP-008 agrega catálogo comercial, fotografías y temas en la rama local `cp-008-commercial-catalog`. [Checkpoint de continuidad](CP008_CHECKPOINT.md) · [Historial CP-007](CP007_CHECKPOINT.md)
 
 La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling y cero en dependencias de producción. El seguimiento de tooling queda fuera del cierre de CP-006.
 
@@ -14,7 +14,8 @@ La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling
 | CP-004 | **Integrado en `63ca64f`** | Codex y usuario | 69/69 pgTAP y Auth/CRUD en local; acceso admin en producción confirmado por el usuario |
 | CP-005 | **Integrado en `33b452a`** | Codex y usuario | 80/80 y smoke Edge DEMO en local; carrito y checkout DEMO confirmados por el usuario en producción |
 | CP-006 | **Aceptado en producción · 2026-11-30** | Usuario y Codex | Netlify publicó `b3d2ded`; el usuario aprobó el recorrido del MVP. Cierre documental para revisión |
-| CP-007 | Revisión local | Codex | Escaparate comercial con datos de referencia y checkout simulado |
+| CP-007 | Publicado | Codex | Escaparate comercial en `d51227e`; smoke público aprobado |
+| CP-008 | Revisión local | Codex | Temas, ficha comercial y administración de fotografías |
 
 ## Bitácora (Codex debe agregar entradas sin borrar historial)
 
@@ -241,3 +242,17 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **PASS** en `npm.cmd run check` (54 archivos, cero diagnósticos), lint, **84/84 tests** en 11 archivos, consistencia del seed y build de ocho rutas. Las cuatro nuevas regresiones cubren orden y restablecimiento del catálogo, selección y estados de galería y recuperación visual ante imagen rota.
 - **PASS** en `npm.cmd run smoke -- --review-screenshots` y `npm.cmd run test:admin:browser -- --review-screenshots`. Edge y axe a cinco anchos, compra simulada completa a 360 y 1440 px y regresión de Auth con SDK y transporte sintético. Se conservaron las comprobaciones de RLS y Auth real local de la implementación anterior, dado que los módulos de base y autorización no cambiaron.
 - Catálogo, ficha y carrito rotulan los precios y existencias como referencia. El checkout y la confirmación identifican la simulación. La evidencia incluye doce capturas a 360 y 1440 px. El parche binario y el handoff delimitan la implementación de CP-007 del cierre documental de CP-006 y el trabajo previo ajeno a ambos. [Handoff CP-007](CP007_HANDOFF.md)
+
+### 2026-11-30 — CP-007 / PUBLICACIÓN
+
+- PR #7 integrado en `d51227e23f86c4316224e99a8966cdef524479a6`. Netlify publicó ese SHA. Smoke público a 390 y 1440 px con catálogo, ficha, carrito lateral y confirmación simulada. El formulario de administración cargó. El ingreso autenticado quedó fuera de la prueba por falta de credenciales disponibles.
+
+### 2026-11-30 — CP-008 / CATÁLOGO COMERCIAL EN REVISIÓN LOCAL
+
+- Rama `cp-008-commercial-catalog` creada desde el merge publicado. El cambio cubre tema y header global, catálogo, ficha, medios y administración, con el carrito y checkout simulado existentes.
+- Migración `20261201053814_commercial_catalog.sql` aplicada en loopback. Conserva los 16 SKU de referencia y agrega datos comerciales, especificaciones, media y un registro privado de operaciones. `npm.cmd run test:db` **PASS** en 96 aserciones pgTAP (53 + 16 + 27). El asesor local solo reportó advertencias de rendimiento por políticas SELECT permisivas coincidentes en categorías, productos y especificaciones.
+- Cloudinary real, despliegue real de Functions y aprovisionamiento de fotografías comerciales **BLOCKED_EXTERNAL** hasta autorización y configuración. [Handoff](CP008_HANDOFF.md) · [Configuración y recuperación](CP008_EXTERNAL_SETUP.md)
+- **PASS** en `npm.cmd run check` (60 archivos, cero diagnósticos), lint, 93 pruebas unitarias en 12 archivos, consistencia del seed y build estático. La inspección del build cliente DEMO revisó 25 archivos HTML/CSS/JS sin indicadores de credenciales.
+- **PASS** en Edge y axe a 360, 390, 768, 1024 y 1440 px. `npm.cmd run smoke -- --cp008-evidence` y `npm.cmd run smoke -- --supabase-local --no-screenshots` completaron el carrito y la confirmación simulada a 360/1440 px en ambos temas, incluidos el cambio de preferencia del sistema, persistencia de tema y ausencia de persistencia de datos de entrega.
+- **PASS** en `npm.cmd run test:admin:browser -- --cp008-evidence` con SDK/transportes de prueba y `npm.cmd run test:admin:local` sobre build estático aislado, con GoTrue, PostgREST y PostgreSQL locales. Se acreditaron especificaciones, CRUD, revocación, REST de usuarios sin permiso, limpieza de fixtures y carga/verificación/retiro en la Function con Cloudinary simulado. El servidor de desarrollo existente se conservó.
+- La evidencia local contiene 28 capturas y se conserva aparte del parche. El parche versiona la migración, sus pruebas, la Function, las vistas y la documentación de CP-008. El parche contiene cero binarios nuevos.

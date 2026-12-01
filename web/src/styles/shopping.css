@@ -65,7 +65,7 @@
 .delivery-address { grid-column: 1 / -1; }
 .delivery-preview { margin-top: .65rem; }
 .shop-receipt { max-width: 680px; margin-inline: auto; }
-.receipt-mark { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: .65rem; background: #e6f0eb; color: var(--success); border-radius: var(--radius); font-size: 1.4rem; }
+.receipt-mark { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: .65rem; background: var(--success-surface); color: var(--success); border-radius: var(--radius); font-size: 1.4rem; }
 .receipt-items { margin-block: .8rem; list-style: none; }
 .receipt-items li { display: flex; justify-content: space-between; gap: .65rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
 .shop-receipt .button { margin-top: .85rem; }

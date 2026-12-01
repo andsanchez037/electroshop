@@ -12,6 +12,35 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
 <html lang="es-MX">
   <head>
     <meta charset="UTF-8" />
+    <script is:inline>
+      (() => {
+        const key = 'electroshop-theme';
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        let preference = 'light';
+        try {
+          const saved = localStorage.getItem(key);
+          if (saved === 'light' || saved === 'dark' || saved === 'system') preference = saved;
+        } catch { /* Storage can be unavailable in private contexts. */ }
+        const paint = () => {
+          const dark = preference === 'dark' || (preference === 'system' && system.matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121212' : '#f9f9f8');
+        };
+        paint();
+        system.addEventListener('change', paint);
+        document.addEventListener('DOMContentLoaded', () => {
+          const selector = document.getElementById('site-theme');
+          if (!selector) return;
+          selector.value = preference;
+          paint();
+          selector.addEventListener('change', () => {
+            preference = selector.value;
+            try { localStorage.setItem(key, preference); } catch { /* Keep the in-memory preference. */ }
+            paint();
+          });
+        }, { once: true });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     {(path.startsWith('/admin') || path.startsWith('/checkout') || path.startsWith('/carrito')) && <meta name="robots" content="noindex, nofollow" />}
@@ -32,7 +61,13 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
           <input id="site-search" type="search" name="q" placeholder="Buscar productos o SKU" />
           <button type="submit" aria-label="Buscar en el catálogo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
         </form>
-        <CartDrawer client:load current={path.startsWith('/carrito')} />
+        <div class="header-tools">
+          <label class="sr-only" for="site-theme">Tema</label>
+          <select id="site-theme" class="theme-selector" aria-label="Tema">
+            <option value="light">Claro</option><option value="dark">Oscuro</option><option value="system">Sistema</option>
+          </select>
+          <CartDrawer client:load current={path.startsWith('/carrito')} />
+        </div>
       </div>
       <nav class="container main-nav" aria-label="Navegación principal">
         <a href="/catalogo" aria-current={isCurrent('/catalogo')}>Catálogo</a>

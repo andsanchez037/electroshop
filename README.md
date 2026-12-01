@@ -4,6 +4,8 @@ CP-007 prepara el escaparate comercial de Electro Shop. Incluye catálogo de ref
 
 Para probar CP-007, inicia el sitio en modo `demo` desde `web/`. Abre Inicio, elige una categoría, cambia el orden del catálogo y abre una ficha. Agrega una pieza, ajusta la cantidad en el panel lateral y usa Escape para cerrarlo y regresar al control anterior. Abre el carrito completo y completa la simulación con datos de ejemplo. [Guía de reproducción](docs/CP007_CHECKPOINT.md) · [Entrega final y capturas](docs/CP007_HANDOFF.md)
 
+CP-008 agrega ficha comercial, temas claro/oscuro/sistema y administración de fotografías en la rama local. Para el catálogo Supabase, usa un stack desechable con la migración CP-008 aplicada. Para probar la Function sin Cloudinary, ejecuta las pruebas de medios con transporte simulado. [Handoff y comandos](docs/CP008_HANDOFF.md) · [Configuración externa](docs/CP008_EXTERNAL_SETUP.md)
+
 ## Ejecutar en Windows / VS Code
 
 Requisitos: Node >=22.23.4 (verificado con 24.6.0), npm y Git. Abre la raíz del repositorio en VS Code:

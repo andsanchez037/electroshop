@@ -3,6 +3,7 @@ import { AdminAccessError, AdminOperationError, createAdminGateway, type AdminGa
 import { type AdminCategory, type AdminProduct, type ProductDraft } from '../../data/admin-product';
 import { formatPrice, normalize } from '../../data/catalog';
 import ProductForm from './ProductForm';
+import ProductMediaEditor from './ProductMediaEditor';
 
 type Access = 'checking' | 'login' | 'denied' | 'admin' | 'error';
 const message = (error: unknown) => error instanceof AdminOperationError || error instanceof AdminAccessError ? error.message : 'No se pudo completar la operación. Comprueba tu conexión e inténtalo de nuevo.';
@@ -145,7 +146,13 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
     {access === 'admin' && <>
       <h2 id="admin-catalog">Productos del catálogo</h2>
       <div className="admin-actions"><p role="status">{products.length} {products.length === 1 ? 'producto' : 'productos'} · {products.filter(p => p.is_active).length} activos · {products.filter(p => !p.stock_demo).length} sin stock</p><button className="button" disabled={busy || !!editor || !!deleting} onClick={() => { setEditor('new'); setNotice(''); }}>Nuevo producto</button><button className="button secondary" disabled={busy || !!editor || !!deleting} onClick={retry}>Actualizar listado</button></div>
-      {editor && <><h2 className="sr-only" ref={heading} tabIndex={-1}>Formulario de producto</h2><ProductForm key={editor === 'new' ? 'new' : editor.id} product={editor === 'new' ? undefined : editor} categories={categories} busy={busy} onCancel={() => setEditor(null)} onSave={(value: ProductDraft) => mutate(() => gateway!.saveProduct(value, editor === 'new' ? undefined : editor.id), 'Producto guardado.')} /></>}
+      {editor && <>
+        <h2 className="sr-only" ref={heading} tabIndex={-1}>Formulario de producto</h2>
+        <ProductForm key={editor === 'new' ? 'new' : editor.id} product={editor === 'new' ? undefined : editor} categories={categories} busy={busy}
+          commercial={Boolean(gateway?.manageMedia)} onCancel={() => setEditor(null)}
+          onSave={(value: ProductDraft) => mutate(() => gateway!.saveProduct(value, editor === 'new' ? undefined : editor.id), 'Producto guardado.')} />
+        {editor !== 'new' && gateway?.manageMedia && <ProductMediaEditor key={editor.id} product={editor.id} manage={gateway.manageMedia} />}
+      </>}
       {deleting && <section className="admin-panel admin-confirm" role="region" aria-labelledby="delete-title"><h2 id="delete-title">Confirmar eliminación</h2><p>¿Eliminar definitivamente {deleting.sku} · {deleting.name}? Esta acción no se puede deshacer. Puedes ocultarlo mediante edición en su lugar.</p><div className="admin-actions"><button className="button secondary" ref={deleteCancel} disabled={busy} onClick={() => setDeleting(null)}>Cancelar eliminación</button><button className="button danger" disabled={busy} onClick={() => mutate(() => gateway!.deleteProduct(deleting.id), 'Producto eliminado.')}>{busy ? 'Eliminando…' : 'Eliminar definitivamente'}</button></div></section>}
       <div className="admin-filters">
         <div><label htmlFor="admin-search">Buscar producto por nombre o SKU</label><input id="admin-search" value={query} onChange={e => setQuery(e.target.value)} type="search" /></div>

@@ -64,7 +64,7 @@ export function ShoppingLines({ lines, onQuantity, onRemove, removeIdPrefix = 'c
     const { product, quantity, sku, issue } = line;
     const name = product?.name ?? sku;
     return <li key={sku} className="shopping-line">
-      {product ? <ProductImage product={product} asset={productImages(sku)[0]} sizes="104px" /> : <div className="line-placeholder"><CartIcon /></div>}
+      {product ? <ProductImage product={product} asset={productImages(product)[0]} sizes="104px" /> : <div className="line-placeholder"><CartIcon /></div>}
       <div className="line-description">
         <h3>{product ? <a href={productUrl(sku)}>{name}</a> : 'Producto no disponible'}</h3>
         <p className="sku">{sku}</p>

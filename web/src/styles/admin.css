@@ -5,6 +5,15 @@
 .admin-panel p { color: var(--muted); margin-block: .55rem; overflow-wrap: anywhere; }
 .admin-login { max-width: 480px; margin-inline: auto; }
 .admin-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; border: 0; margin-block: 1rem; min-width: 0; }
+.admin-fields legend:not(.sr-only) { width: 100%; padding-block: .65rem; margin-bottom: .4rem; border-top: 1px solid var(--line); font-weight: 700; }
+.admin-specification, .admin-photo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; padding-block: .65rem; border-top: 1px solid var(--line); min-width: 0; }
+.admin-specification .admin-actions { grid-column: 1 / -1; margin-block: 0; }
+.admin-photo { grid-template-columns: minmax(54px, 96px) minmax(0, 1fr); overflow-wrap: anywhere; }
+.admin-photo img { object-fit: contain; width: 100%; height: auto; aspect-ratio: 1; background: var(--image-surface); }
+.admin-photo-list { list-style: none; padding: 0; }
+.admin-drop { border: 1px dashed var(--field-line); padding: .85rem; margin-block: .75rem; background: var(--muted-surface); border-radius: var(--radius); }
+.admin-drop input[type="file"] { display: block; margin-top: .35rem; }
+@media (max-width: 480px) { .admin-specification { grid-template-columns: minmax(0,1fr); } }
 .admin-full { grid-column: 1 / -1; }
 .admin-app label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .35rem; }
 .admin-app input, .admin-app select, .admin-app textarea { width: 100%; min-width: 0; }
@@ -19,8 +28,8 @@
 .admin-nav a:hover { text-decoration: underline; }
 .admin-filters { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: .85rem; margin-block: 1rem; }
 .admin-confirm { border-color: var(--error); }
-.admin-app .danger { background: var(--error); border-color: var(--error); color: #fff; }
-.admin-app .danger:hover:enabled { background: #701a29; border-color: #701a29; }
+.admin-app .danger { background: var(--error); border-color: var(--error); color: var(--danger-ink); }
+.admin-app .danger:hover:enabled { background: var(--danger-hover); border-color: var(--danger-hover); }
 .admin-products { width: 100%; table-layout: fixed; background: var(--surface); border: 1px solid var(--line); border-collapse: collapse; text-align: left; margin-top: .8rem; }
 .admin-products th, .admin-products td { padding: .75rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; vertical-align: middle; }
 .admin-products thead { background: var(--muted-surface); }
