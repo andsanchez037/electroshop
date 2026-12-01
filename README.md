@@ -1,6 +1,6 @@
 ﻿# Electro Shop · demo universitaria
 
-CP-002 aprobado: Astro estático + islas React + TypeScript estricto + Tailwind compilado. Inicio, catálogo con 16 productos ficticios en cuatro categorías y ficha por SKU. CP-003A prepara SQL/RLS, seed y adaptador de lectura, **pendiente de revisión de seguridad y pruebas PostgreSQL locales**. No se han aplicado migraciones remotas. **DEMO / NO ES UNA COMPRA REAL.**
+El usuario aceptó el MVP en producción el 30 de noviembre de 2026. El sitio incluye catálogo con 16 productos DEMO en cuatro categorías, ficha por SKU, carrito, checkout simulado y acceso de administrador mediante Supabase Auth. **DEMO / NO ES UNA COMPRA REAL.** [Sitio publicado](https://electroshopmzt.netlify.app/) · [Checkpoint CP-006](docs/CP006_CHECKPOINT.md)
 
 ## Ejecutar en Windows / VS Code
 
@@ -67,7 +67,7 @@ En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega 
 
 La ficha estática genérica resuelve el SKU al hidratar: requiere JavaScript y ofrece aviso si está desactivado. Actualiza el título en navegador; metadatos sociales genéricos, sin URL canónica hasta disponer de dominio autorizado. Catálogo con carga, vacío y error/reintento sin retrasos artificiales.
 
-## Revisión
+## Revisión histórica de CP-002
 
 [PROJECT.md](PROJECT.md) es la especificación vigente. Lee también [AGENTS.md](AGENTS.md), [docs/CODEX_START.md](docs/CODEX_START.md) y [REQUISITOS_EXTERNOS.md](REQUISITOS_EXTERNOS.md). CP-001 queda intacto; su mención de preview no autoriza despliegue en CP-002.
 
@@ -75,7 +75,7 @@ Rama `cp-002-foundation`, repositorio `andsanchez037/electroshop`. Por autorizac
 
 `AGENTS.md`, los documentos de `docs/`, los antecedentes CP-001 y `.env.example` con placeholders se incorporan a la entrega versionada. El informe `REVIEW_CP002.md` conserva la auditoría del commit de implementación `bd6574b`; el ZIP local de aquella entrega se excluye de Git y no representa commits posteriores. CP-003A está autorizado solo como fundación; aplicar SQL remoto o comenzar CP-004 requiere autorización posterior.
 
-## CP-003A: base SQL y selección de origen
+## CP-003A — registro histórico de base SQL y origen del catálogo
 
 CP-002 ya fue integrado en main. Esta fase se desarrolla en `cp-003-supabase` desde el main actualizado; no autoriza ejecutar SQL remoto ni avanzar a CP-004. La guía de seguridad, matriz de permisos, procedimiento futuro de alta manual y reproducción de tests están en [supabase/README.md](supabase/README.md). El handoff está en [docs/CP003A_HANDOFF.md](docs/CP003A_HANDOFF.md).
 
@@ -95,17 +95,17 @@ Límites CP-003A: el inicio/destacados y la taxonomía visual siguen estáticos 
 
 Reproducción de seguridad exclusivamente local (CLI 3.0.0 probada, Docker Linux): en una copia desechable ejecutar `supabase start` y `supabase db reset --yes` (local por defecto; borra la base local), luego desde `web/` ejecutar `npm.cmd run test:db`, `node scripts/validate-db-local.mjs` y `npm.cmd run test:db` otra vez. CLI 2 usa `db reset --local`; el runner selecciona el argumento compatible para test. No añadir opciones remotas ni mostrar salida completa de start/status. El script REST/seed usa credenciales locales solo en memoria y verifica que no queden usuarios/admins de prueba. Detalles: [supabase/README.md](supabase/README.md).
 
-## CP-003B — APPROVED: catálogo remoto y frontend local
+## CP-003B — registro histórico de la aprobación del catálogo remoto
 
 El orquestador aprobó la integración CP-003B: 4 categorías/16 productos/0 administradores, comparación exacta del seed, seguridad remota inspeccionada en lectura y frontend local validado en Edge. Búsqueda, filtros, precios, 16 fichas y stock (3 agotados/13 disponibles) pasan; sin fallback ni errores normales. Check/lint/31 tests/build PASS. No se necesitaron cambios de código: la implementación ya está en main. Ver [handoff CP-003B](docs/CP003B_HANDOFF.md) para evidencia, límites, cierre documental y configuración Netlify requerida.
 
 Localmente se activó únicamente PUBLIC_CATALOG_MODE=supabase en web/.env.local ignorado. No se suben entornos ni claves. Producción Netlify, aún sin configurar/publicar desde esta tarea, requiere exactamente PUBLIC_CATALOG_MODE, PUBLIC_SUPABASE_URL y PUBLIC_SUPABASE_PUBLISHABLE_KEY en scope Builds/contexto Production; valores URL/key omitidos. Base web, comando npm run build y publish dist relativo a base. Las variables PUBLIC_* quedan en el bundle estático y requieren un build/deploy nuevo autorizado. No usar credenciales elevadas ni extender automáticamente valores productivos a previews. Ajustes reales del sitio UNKNOWN por falta de acceso Netlify. CP-004 no autorizado.
 
-## CP-004 — login y administración con aprobación técnica local
+## CP-004 — login y administración
 
 Implementación y evidencia en [docs/CP004_HANDOFF.md](docs/CP004_HANDOFF.md). `/admin` usa Supabase Auth real, verificación de membresía en PostgreSQL y CRUD de productos bajo RLS. El SDK mantiene Auth en memoria sin canal de eventos entre pestañas. La aplicación recupera la sesión al recargar con `sessionStorage` y Web Locks cuando están disponibles. Las copias se descartan si el documento original conserva el bloqueo. Una copia restaurada sin ese documento puede ser indistinguible de una recarga. Renovar el token conserva los borradores de la misma identidad. El catálogo público conserva su adaptador anónimo.
 
-Se necesita la nueva migración `20261107000100_admin_access_probe.sql` para la consulta de membresía propia: aplicada y probada SOLO en Supabase local. Su aprobación/aplicación remota y el primer administrador requieren autorización separada; con RPC ausente o error el panel permanece cerrado. No usar producción para smoke o fixtures. El storefront publicado reportado por el usuario no fue desplegado ni modificado por esta tarea.
+El panel depende de `20261107000100_admin_access_probe.sql`. Según la evidencia aportada por el usuario, la migración está aplicada en producción y el acceso de administrador funciona. Ante ausencia o error de la RPC, el panel permanece cerrado. Ejecuta los runners con una base local desechable.
 
 Comandos desde web: `npm.cmd run check`, `npm.cmd run lint`, `npm.cmd run test`, `npm.cmd run seed:check`, `npm.cmd run build`. Para DB local desechable ya iniciada/migrada, `npm.cmd run test:db` exige 53+16 aserciones completas; `npm.cmd run test:admin:local` ensaya Auth/CRUD en localhost con identidades efímeras y limpieza. Requiere Edge, CLI/Docker en PATH y ningún otro Astro dev activo para este proyecto. Instrucciones y límites en el handoff; no aplicar esos fixtures al proyecto remoto.
 
@@ -115,7 +115,7 @@ No se necesitan variables nuevas: solo las tres PUBLIC_* existentes. Mantener .e
 
 ## CP-005 — carrito y pedido DEMO
 
-CP-005 recibió aprobación técnica en LOCAL el 21 de noviembre de 2026 sobre `d0aeb99efd964775fe59164f7416d378ba24b01a`. La integración en GitHub y la publicación en Netlify están pendientes de autorización separada. [Checkpoint de continuidad](docs/CP005_CHECKPOINT.md)
+CP-005 recibió aprobación técnica local el 21 de noviembre de 2026 sobre `d0aeb99efd964775fe59164f7416d378ba24b01a`. Se integró en `main` mediante `33b452a` y el usuario confirmó el recorrido de carrito y checkout DEMO en producción. [Checkpoint histórico de CP-005](docs/CP005_CHECKPOINT.md)
 
 Agrega productos desde el catálogo o la ficha. El contador del encabezado enlaza a `/carrito`, donde puedes revisar cantidades y existencias, quitar líneas o vaciar la selección con confirmación. El navegador guarda únicamente SKU y cantidad. Si el catálogo cambia, ajusta o retira las piezas afectadas. Una falla de catálogo conserva lo seleccionado y permite reintentar.
 
@@ -123,7 +123,9 @@ En `/checkout`, elige recoger en tienda sin cargo o envío estándar simulado de
 
 Para repetir el recorrido a 360 y 1440 px, ejecuta `npm.cmd run build` y `npm.cmd run smoke` desde `web` en una copia de prueba sin credenciales reales. Para Supabase, construye esa copia con los valores públicos del stack desechable en loopback y ejecuta `npm.cmd run smoke -- --supabase-local`. El detalle y los resultados están en el handoff. [CP005_HANDOFF.md](docs/CP005_HANDOFF.md)
 
-## CP-006 — preparar y comprobar el artefacto local
+## CP-006 — aceptación y reproducción local
+
+Netlify publicó `main` en `b3d2ded` en 12 segundos y mantiene la publicación automática habilitada, según la evidencia presentada para el cierre. El usuario confirmó el funcionamiento en producción del catálogo, las fichas, el carrito, el checkout DEMO y el acceso de administrador. Para la revisión de demo, abre el sitio, recarga una ficha por SKU, agrega un producto, revisa el carrito y completa el checkout con datos ficticios. El ingreso a `/admin` requiere una cuenta autorizada. [Sitio publicado](https://electroshopmzt.netlify.app/) · [Evidencia y límites de verificación](docs/CP006_CHECKPOINT.md)
 
 Usa Node 24 y ejecuta desde `web` en PowerShell. Instala con `npm.cmd ci` si la copia carece de dependencias. Trabaja en una copia de prueba sin un `.env.local` que apunte a producción. En modo DEMO basta con seleccionar ese modo.
 
@@ -141,4 +143,4 @@ El smoke ejecuta Edge sobre `web/dist` en el puerto local 4322. `--no-screenshot
 
 Para probar Supabase real, usa un stack desechable en loopback con ambas migraciones aplicadas. Configura `PUBLIC_CATALOG_MODE=supabase`, `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_PUBLISHABLE_KEY` en el proceso local o en `.env.local` ignorado. La clave debe corresponder al proyecto local de prueba. Construye de nuevo y ejecuta `npm.cmd run smoke -- --supabase-local --no-screenshots`. Para comprobar el admin, usa los runners indicados en el handoff.
 
-El `netlify.toml` raíz prepara base `web`, `npm run build`, salida `dist` relativa a la base y Node 24. La configuración y las pruebas de este checkpoint son locales. El orden de integración, los controles de automatización y la validación futura del sitio se detallan en la lista de publicación. [Checklist de release](docs/CP006_RELEASE_CHECKLIST.md) · [Handoff CP-006](docs/CP006_HANDOFF.md)
+El `netlify.toml` raíz fija base `web`, `npm run build`, salida `dist` relativa a la base y Node 24. El handoff conserva los resultados de la validación local original. El checkpoint de continuidad registra las pruebas del cierre documental. [Checklist de release](docs/CP006_RELEASE_CHECKLIST.md) · [Handoff CP-006](docs/CP006_HANDOFF.md) · [Checkpoint CP-006](docs/CP006_CHECKPOINT.md)

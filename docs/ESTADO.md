@@ -1,19 +1,19 @@
 # ESTADO.md — bitácora de ejecución y revisión
 
-**Última actualización:** 2026-11-21
+**Última actualización:** 2026-11-30
 
-**Estado general:** CP-002/CP-003A/CP-003B APPROVED e integrados en main. CP-004 y CP-005 APPROVED técnicamente en LOCAL el 21 de noviembre de 2026. Integración a main y publicación pendientes. La aplicación remota de la RPC de CP-004 requiere autorización separada. [Checkpoint de continuidad](CP005_CHECKPOINT.md)
+**Estado general:** MVP académico publicado y aceptado en producción por el usuario el 30 de noviembre de 2026. Este cierre documental queda preparado para revisión. [Checkpoint de continuidad](CP006_CHECKPOINT.md)
 
-**Pendientes CP-004:** autorización independiente para integración a main, operaciones remotas y publicación. La auditoría histórica incluyó diez hallazgos moderados de tooling y cero en dependencias de producción.
+La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling y cero en dependencias de producción. El seguimiento de tooling queda fuera del cierre de CP-006.
 
 | CP | Estado | Ejecutor | Resultado |
 |---|---|---|---|
 | CP-001 | Archivado | equipo | `index_elec.html` guardado sin uso en producción |
 | CP-002 | **APPROVED / CERRADO** | Codex; aprobación del orquestador comunicada por usuario | Astro local, 16 productos, catálogo/ficha; 14 tests y smoke en Edge; cierre documental |
 | CP-003 | CP-003A/CP-003B **APPROVED** | Codex; aprobación externa comunicada por usuario | 53/53 pgTAP local; migración/seed remotos y frontend local aprobados; cierre documental |
-| CP-004 | **APPROVED técnicamente en LOCAL · 2026-11-21** | Orquestador externo | 69/69 pgTAP, smoke GoTrue/REST real y limpieza verificada sobre `7488efe` |
-| CP-005 | **APPROVED técnicamente en LOCAL · 2026-11-21** | Orquestador externo | `d0aeb99`, frontend 80/80 y smoke Edge DEMO. Evidencia Supabase local anterior |
-| CP-006 | LOCAL PASS / REVIEW · BLOCKED_EXTERNAL para release | Codex | Build estático, smoke y Supabase desechable verificados |
+| CP-004 | **Integrado en `63ca64f`** | Codex y usuario | 69/69 pgTAP y Auth/CRUD en local; acceso admin en producción confirmado por el usuario |
+| CP-005 | **Integrado en `33b452a`** | Codex y usuario | 80/80 y smoke Edge DEMO en local; carrito y checkout DEMO confirmados por el usuario en producción |
+| CP-006 | **Aceptado en producción · 2026-11-30** | Usuario y Codex | Netlify publicó `b3d2ded`; el usuario aprobó el recorrido del MVP. Cierre documental para revisión |
 | CP-007 | OPTIONAL | Codex | Reparaciones fuera del MVP |
 
 ## Bitácora (Codex debe agregar entradas sin borrar historial)
@@ -213,3 +213,13 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Ejecutado en copia aislada. `npm.cmd run check` **PASS** (49 archivos, cero diagnósticos), `lint` **PASS**, `test` **PASS** (80/80 en 10 archivos), `seed:check` **PASS**, `build` **PASS** (ocho rutas por modo) y `smoke` **PASS** en Edge DEMO y con Supabase local a 360/1440 px. TOML y auditoría de ambos bundles **PASS**. Un secreto sintético se rechazó antes del build sin mostrar su valor.
 - Supabase desechable local con ambas migraciones. `npm.cmd run test:db` **PASS** (69/69), `test:admin:local` **PASS** (GoTrue y REST/RLS reales), `test:admin:browser` **PASS** (RPC ausente y recuperación con transporte sintético). Limpieza verificada y stack detenido con su volumen conservado.
 - **BLOCKED_EXTERNAL para integración, publicación y verificación pública.** CP-004/005 están en GitHub y pendientes de merge. Con la automatización reportada, fusionar CP-004 en `main` puede aplicar la RPC y desplegar Netlify. Validar ajustes efectivos y coordinar ambas autorizaciones antes de tocar el remoto. Entrega local para revisión independiente, sin avance a CP-007. [Checklist CP-006](CP006_RELEASE_CHECKLIST.md) · [Handoff CP-006](CP006_HANDOFF.md)
+
+### 2026-11-30 — CP-006 / MVP ACEPTADO EN PRODUCCIÓN
+
+- `main` de GitHub confirmado en `b3d2dedaa1067267435109587a880ff59934efdb`. El historial local confirma CP-004 en `63ca64f` y CP-005 en `33b452a`.
+- Evidencia de producción aportada por el usuario. Netlify publicó ese SHA en 12 segundos, con publicación automática habilitada. Migración `20261107000100` aplicada, RPC `current_user_is_admin()` presente y RLS habilitado en `products`, `categories` y `admin_users`. Se observaron 4 categorías y 16 productos. Una cuenta Auth confirmada recibió membresía de administrador; un restablecimiento de contraseña resolvió el fallo inicial de ingreso.
+- El usuario confirmó la aceptación de catálogo, ficha, carrito, checkout DEMO y acceso de administrador. El detalle disponible por criterio y las limitaciones constan en el checkpoint.
+- Documentación para revisión en `PROJECT.md`, `README.md`, `docs/ESTADO.md`, `docs/CP006_HANDOFF.md`, `docs/CP006_RELEASE_CHECKLIST.md` y `docs/CP006_CHECKPOINT.md`. Cierre preparado en una copia aislada del SHA confirmado. La verificación Git, los comandos locales y los resultados de revisión están en el checkpoint.
+- Comandos ejecutados desde `web/` en modo DEMO. `npm.cmd run check`, `lint`, `test` (80/80), `seed:check`, `build` (ocho rutas) y `smoke -- --no-screenshots` (Edge a 360/1440 px) **PASS**. `git diff --check` **PASS**. La evidencia de pgTAP y Auth local corresponde a la preparación original.
+- CP-007 conserva su carácter opcional y queda fuera del MVP cerrado. [Checkpoint CP-006](CP006_CHECKPOINT.md)
+- Consolidación posterior en el repositorio original. Se creó `cp-006-doc-closure` desde `origin/main` (`b3d2ded`), se aplicó el parche documental después de verificar el respaldo y se comprobó que la entrada local de CP-004 se conservó completa. `git diff --check` pasó sobre el árbol consolidado. Los resultados de aplicación y navegador corresponden al cierre documentado arriba.
