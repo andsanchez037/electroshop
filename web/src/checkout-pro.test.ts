@@ -58,6 +58,20 @@ describe('trusted Checkout Pro Functions', () => {
     expect(configFrom({ ...env, COMMERCIAL_CHECKOUT_MODE: 'live' })).toBeUndefined();
     expect((await createPaymentHandler(undefined)(post('/pay', fixtures))).status).toBe(503);
   });
+  it('accepts the documented test seller credential without treating the prefix as the environment', () => {
+    const provider = {
+      MERCADOPAGO_ENVIRONMENT: 'test', MERCADOPAGO_ACCESS_TOKEN: 'APP_USR-' + 'synthetic'.repeat(3),
+      MERCADOPAGO_WEBHOOK_SECRET: 'synthetic webhook signing fixture for tests', MERCADOPAGO_MERCHANT_ID: '22',
+    };
+    const test = { ...config, mode: 'test' as const };
+    expect(providerConfig(test, provider)).toMatchObject({ live: false, merchant: '22' });
+    expect(providerConfig(test, { ...provider, MERCADOPAGO_ACCESS_TOKEN: 'TEST-' + 'synthetic'.repeat(3) }))
+      .toMatchObject({ live: false });
+    expect(providerConfig(test, { ...provider, MERCADOPAGO_ENVIRONMENT: 'live' })).toBeUndefined();
+    expect(providerConfig({ ...config, mode: 'live' }, {
+      ...provider, MERCADOPAGO_ENVIRONMENT: 'live', MERCADOPAGO_ACCESS_TOKEN: 'TEST-' + 'synthetic'.repeat(3),
+    })).toBeUndefined();
+  });
   it('claims the DB order before requesting the hosted preference and only returns its redirect', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond(true))
       .mockResolvedValueOnce(respond({ create: true, state: 'creating', order })).mockResolvedValueOnce(respond(ready));
@@ -216,13 +230,14 @@ describe('Mercado Pago HTTP adapter with synthetic transport', () => {
     ]);
     expect(payload.back_urls).toEqual(preference.back_urls);
   });
-  it('accepts only the canonical preference tagged with the internal order reference', async () => {
+  it('accepts only the canonical preference tagged with the internal order reference and redirects test buyers to sandbox', async () => {
     const callback = site + '/pedido/retorno/?orden=' + order.reference;
     const preference = {
       id: option.id, external_reference: order.reference, collector_id: 22, expires: true,
       expiration_date_to: order.expires_at, items: [{ currency_id: 'MXN', unit_price: 3.25, quantity: 1 }],
       back_urls: { success: callback, pending: callback, failure: callback },
       notification_url: site + '/.netlify/functions/webhook-mp?source_news=webhooks',
+      init_point: 'https://www.mercadopago.com.mx/checkout/pay?pref_id=' + option.id,
       sandbox_init_point: 'https://sandbox.mercadopago.com.mx/checkout/pay?pref_id=' + option.id,
     };
     const fetcher = vi.fn<typeof fetch>()
@@ -233,6 +248,7 @@ describe('Mercado Pago HTTP adapter with synthetic transport', () => {
     const provider = createMercadoPago({ ...config, origin: site }, providerEnv, fetcher);
     await expect(provider.create(order)).resolves.toEqual({ id: option.id, url: preference.sandbox_init_point });
     await expect(provider.create(order)).rejects.toThrow('provider_mismatch');
+    expect(() => provider.redirect(preference.init_point, option.id)).toThrow('provider_mismatch');
   });
   it('recovers old preferences only when all return URLs match the trusted legacy route', async () => {
     const legacy = site + '/pedido/';

@@ -75,8 +75,10 @@ export function providerConfig(config: Config | undefined, env: Env): ProviderCo
   const secret = env.MERCADOPAGO_WEBHOOK_SECRET;
   const merchant = env.MERCADOPAGO_MERCHANT_ID;
   const live = config.mode === 'live';
+  // Checkout Pro issues APP_USR credentials to test sellers as well.
+  const prefix = live ? /^APP_USR-/ : /^(?:APP_USR-|TEST-)/;
   if (!accessToken || !/^[\w-]{20,250}$/.test(accessToken)
-    || !accessToken.startsWith(live ? 'APP_USR-' : 'TEST-')
+    || !prefix.test(accessToken)
     || !secret || secret.length < 32 || secret === config.rateSecret || secret === config.expireSecret
     || !merchant || !paymentIdPattern.test(merchant)) return;
   return { accessToken, secret, merchant, live };

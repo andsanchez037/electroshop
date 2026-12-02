@@ -1,6 +1,6 @@
 # Aceptación externa de la tienda comercial
 
-**Estado al 1 de diciembre de 2026: BLOCKED_EXTERNAL.** Requiere un entorno de pruebas aislado, cuentas autorizadas y aprobación del operador. Conserva `COMMERCIAL_CHECKOUT_ENABLED=false` en producción. Consulta la [matriz de aceptación](CP008_011_ACCEPTANCE_MATRIX.md) para la evidencia local.
+**Estado al 2 de diciembre de 2026: BLOCKED_EXTERNAL.** Requiere un entorno de pruebas aislado, cuentas autorizadas y aprobación del operador. Conserva `COMMERCIAL_CHECKOUT_ENABLED=false` en producción. Consulta la matriz y el procedimiento de staging. [Matriz](CP008_011_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](ELECTROSHOP_OWNER_ACTIONS.md)
 
 ## Mercado Pago Checkout Pro
 
@@ -8,7 +8,7 @@
 - [ ] Crear una preferencia con precios del servidor y verificar su recuperación canónica. Confirmar vendedor, ID exacto, moneda, importe, caducidad, URL de notificación y las tres URLs de retorno configuradas.
 - [ ] Probar retorno aprobado, pendiente y fallido. Confirmar la conservación de `orden`, documentar cuándo se recibe `preference_id` y probar métodos cuyo retorno omita un campo. Revisar dos órdenes en la misma pestaña, intentos repetidos, expiración y recuperación con enlace privado.
 - [ ] Verificar `GET /v1/payments/{id}` y `GET /merchant_orders/{id}` para las cuentas de prueba. Confirmar `collector_id`, `live_mode`, referencias, pertenencia exacta en `payments[]`, `preference_id`, orden mercantil, importes y moneda. Si falta `order.id`, confirmar el comportamiento de búsqueda por referencia y la lectura canónica posterior. Registrar solo evidencia redactada.
-- [ ] Registrar `/.netlify/functions/webhook-mp?source_news=webhooks` para el tópico de pago. Confirmar firma, ID firmado, unidad y desfase de la marca de tiempo, reintentos, eventos invertidos y duplicados, respuesta a fallas transitorias y conciliación auditada. Correlacionar cada prueba con estado e inventario en staging.
+- [ ] Registrar `/.netlify/functions/webhook-mp?source_news=webhooks` para el tópico de pago. Confirmar firma y entrega con el simulador. La guía oficial indica que las compras realizadas con credenciales de prueba no emiten notificaciones. Registrar compras y conciliación por separado y conservar la evidencia local para reintentos, eventos invertidos y duplicados si el simulador no los permite.
 
 Fuentes oficiales: [URLs de retorno](https://www.mercadopago.com.mx/developers/es/docs/checkout-pro-preferences/configure-back-urls), [notificaciones de pago](https://www.mercadopago.com.mx/developers/en/docs/checkout-pro-preferences/payment-notifications), [lectura de orden mercantil](https://www.mercadopago.com.mx/developers/en/reference/online-payments/checkout-pro-preferences/merchant-orders/get-merchant-order/get).
 

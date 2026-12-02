@@ -1,6 +1,6 @@
 # REQUISITOS_EXTERNOS.md — Lo que debes preparar fuera de Codex
 
-**CP-008 a CP-011.** Para habilitar compras, el operador debe autorizar migraciones, dominio y entornos aislados, facilitar datos de catálogo y stock verificados, aprobar entregas e impuestos, configurar Checkout Pro y validar retornos, webhook y conciliación. La privacidad, retención, atención al cliente y condiciones comerciales se revisan antes de aceptar datos reales. [Checklist de aceptación externa](docs/COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md) · [Guía de preparación comercial](docs/COMMERCIAL_EXTERNAL_SETUP.md)
+**CP-008 a CP-011.** El operador debe autorizar staging y facilitar acceso de prueba. La operación real requiere datos de catálogo y stock verificados, entrega e impuestos aprobados, políticas comerciales y una autorización de lanzamiento separada. [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md) · [Checklist externo](docs/COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md)
 
 **CP-008.** Para habilitar fotografías, el operador debe autorizar un entorno Cloudinary, configurar secretos en Netlify Functions, aprobar la migración del entorno correspondiente y entregar fotos y datos técnicos comprobados por SKU. La aplicación local no requiere credenciales reales para las pruebas con proveedor simulado. [Checklist de variables, publicación y recuperación](docs/CP008_EXTERNAL_SETUP.md)
 

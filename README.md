@@ -16,6 +16,8 @@ La corrección de revisión de CP-009 a CP-011 añade comprobación de la prefer
 
 La revisión consolidada CP-008–011 protege el vínculo del pago y su orden mercantil antes del primer asiento. Los retornos tardíos requieren coincidencia con la preferencia o referencia del pago iniciado en esa pestaña. Si no hay coincidencia, el comprador puede recuperar su pedido con el enlace privado. Desde `web/`, ejecuta `node scripts/test-commercial-migrations.mjs` con Docker y Supabase locales para reproducir la migración limpia, la actualización con datos y la carrera de pagos en bases desechables. [Handoff](docs/CP011_FINAL_REVIEW_HANDOFF.md) · [Matriz](docs/CP008_011_ACCEPTANCE_MATRIX.md) · [Checklist externo](docs/COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md)
 
+Para preparar staging, usa la guía del propietario. Checkout Pro acepta el formato documentado para el vendedor de prueba y conserva las comprobaciones de vendedor, entorno y destino sandbox. [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md)
+
 ## Ejecutar en Windows / VS Code
 
 Requisitos: Node >=22.23.4 (verificado con 24.6.0), npm y Git. Abre la raíz del repositorio en VS Code:

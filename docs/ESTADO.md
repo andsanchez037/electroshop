@@ -291,3 +291,10 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - R-01 conserva la orden mercantil de la primera observación vinculada aun sin asiento. R-02 comprueba la coincidencia del retorno con el pago activo y preserva el seguimiento propio de cada entrada del historial.
 - `supabase/migrations/20261202055758_checkout_exception_merchant_guard.sql`, Functions Checkout Pro, `web/src/data/checkout-*.ts` e islas de checkout/seguimiento. El runner `node scripts/test-commercial-migrations.mjs` verifica las 11 migraciones desde cero, la actualización con datos y la carrera real de dos transacciones por un pago.
 - Evidencia local, comandos y preservación del árbol en el [handoff](CP011_FINAL_REVIEW_HANDOFF.md). Checkout comercial deshabilitado. Mercado Pago, Netlify, Supabase y Cloudinary alojados conservan criterios [BLOCKED_EXTERNAL](COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md).
+
+
+### 2026-12-02 — CP-008–011 / REVALIDACIÓN PARA ACEPTACIÓN INDEPENDIENTE
+
+- Se corrigió el filtro de credenciales de prueba de Checkout Pro para admitir el prefijo oficial `APP_USR`, con verificación de modo, vendedor y URL sandbox.
+- Revalidación local con 161 Vitest, 277 pgTAP, 11 migraciones, ambas carreras de concurrencia, Edge/axe, check, lint, semilla, build y auditorías con cero vulnerabilidades.
+- El paquete con SHA en el nombre cubre desde el CP-011 original. Se conservan los parches anteriores. La integración externa sigue sujeta a autorización, infraestructura y credenciales de prueba. [Matriz vigente](CP008_011_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](ELECTROSHOP_OWNER_ACTIONS.md)

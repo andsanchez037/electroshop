@@ -2,6 +2,8 @@
 
 Validación local del 1 de diciembre de 2026. La rama es `cp-011-commercial-admin` en `C:/Users/Andres/OneDrive/Escritorio/electroshop`. El HEAD inicial real era `e52b6f5d8c2c43b80e8a2cd2f6dec7dddfe0abda`, descendiente directo del HEAD indicado en la solicitud, `e600e34ddec55aace623eb984873387ad9c9a008`. La referencia local `origin/main` apuntaba a `d51227e23f86c4316224e99a8966cdef524479a6`. El índice inicial estaba vacío.
 
+Esta entrega histórica corresponde a `da77d96c7d1ab91d5df5f7ee266fd5d119ebb5c9`. La revalidación del 2 de diciembre y el paquete identificado por SHA cubren desde el CP-011 original. [Matriz vigente](CP008_011_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](ELECTROSHOP_OWNER_ACTIONS.md)
+
 | Ancestro verificado | SHA |
 | --- | --- |
 | CP-008 | `cbaf90b7c7bac99b166134ae85824bdb7634bc6a` |

@@ -1,12 +1,14 @@
 # Matriz de aceptación CP-008–011
 
-**1 de diciembre de 2026.** La evidencia corresponde a Electro Shop local, PostgreSQL de Supabase en Docker y Microsoft Edge. Los pagos y el transporte de medios de prueba son sintéticos.
+**2 de diciembre de 2026.** La verificación de este paquete se ejecutó contra PostgreSQL de Supabase en Docker y Microsoft Edge. El proveedor de pago y el transporte de medios usados en las pruebas locales son sintéticos. La revisión independiente y la aceptación para operar en producción están pendientes.
 
 | Estado | Criterio |
 | --- | --- |
 | PASS_LOCAL | Verificado con pruebas ejecutadas localmente. |
 | PASS_STATIC | Revisado por lectura de código, configuración o contrato oficial. |
-| BLOCKED_EXTERNAL | Depende de cuentas oficiales, infraestructura alojada, datos operativos o autorización. |
+| PASS_EXTERNAL | Verificado con evidencia de un servicio externo autorizado. Sin resultados de este tipo para CP-008–011. |
+| BLOCKED_EXTERNAL | Depende de cuentas oficiales, infraestructura alojada o datos operativos. |
+| BLOCKED_AUTHORIZATION | Requiere aprobación explícita del propietario para ejecutar la operación. |
 | BLOCKED_DEPENDENCY | Una dependencia impide ejecutar la prueba local. |
 | FAIL | La verificación final ejecutada falló. |
 | NOT_APPLICABLE | Fuera del alcance de esta aceptación. |
@@ -22,9 +24,17 @@
 | Corrección 3 · límites de dirección | PASS_LOCAL | Calle 120; exterior 20; interior 20; instrucciones 200. Unicode y opcionales en React, Functions y SQL; límites y exceso en navegador/Vitest/pgTAP. | NOT_APPLICABLE. |
 | Corrección 4 · recuperar seguimiento | PASS_LOCAL | Copiar, abrir, recargar y guardar enlace con fragmento; recuperación ante almacenamiento bloqueado o perdido; datos mínimos y `no-referrer`. | BLOCKED_EXTERNAL · redirecciones y políticas del sitio alojado. |
 | Corrección 5 · índices de correo y teléfono | PASS_LOCAL | pgTAP verifica índice de correo y teléfono normalizado, retiro de duplicados y búsquedas por administración. | BLOCKED_EXTERNAL · comprobar migración e índices en staging autorizado. |
-| R-01 · evidencia histórica, orden mercantil y concurrencia | PASS_LOCAL | pgTAP antes y después del ledger; carrera bloqueada por ID; corrección para el pedido original; ambas reservas intactas antes de la corrección. | BLOCKED_EXTERNAL · identificar orden mercantil faltante en excepciones históricas y confirmar contrato en staging. |
+| R-01 · evidencia histórica, orden mercantil y concurrencia | PASS_LOCAL | pgTAP antes y después del ledger; carrera bloqueada por ID; corrección para el pedido original; ambas reservas intactas antes de la corrección. Las incidencias antiguas sin ID mercantil conservan el pedido original. | BLOCKED_EXTERNAL · confirmar contrato en staging; cualquier conciliación histórica requiere nueva evidencia del proveedor. |
 | R-02 · retorno tardío y navegación manual | PASS_LOCAL | Vitest y Edge con dos pagos en la misma pestaña, retorno tardío, manipulación, historial, pestaña separada, reintento, recarga y pérdida de sesión. | BLOCKED_EXTERNAL · confirmar preservación de `orden` o presencia de `preference_id` en los tres retornos oficiales. |
 | Base limpia y actualización | PASS_LOCAL | Once migraciones, semilla de 16 productos/4 categorías, pgTAP en base limpia y actualización sobre pedidos, pagos, incidencias y reservas existentes. | BLOCKED_EXTERNAL · respaldo y aceptación del esquema en staging. |
 | Checkout deshabilitado por defecto | PASS_LOCAL | Build DEMO, `commerce-settings.json` deshabilitado y entradas de entrega con pruebas de autorización. | NOT_APPLICABLE · activar cobros o iniciar CP-012 queda fuera del alcance. |
+| Credenciales de vendedor de prueba | PASS_LOCAL | El modo test acepta `APP_USR` y mantiene validación de entorno, vendedor y destino sandbox. 161 Vitest finales en 17 archivos, incluido el caso nuevo. | BLOCKED_EXTERNAL · confirmar URL sandbox y `live_mode` con credenciales oficiales. |
+| Netlify · configuración, rutas y cabeceras | PASS_STATIC | Node 24, base `web`, salida `dist`, directorio predeterminado de Functions, rewrite de la sonda y cabeceras privadas del seguimiento. Se verificaron build estático y handlers en loopback. | BLOCKED_AUTHORIZATION · no se ejecutó deploy ni el runtime alojado. |
+| Supabase · política de datos y roles | PASS_LOCAL | 277 pgTAP, incluidas 72 de correcciones; Auth real local, aislamiento/revocación y recuentos de limpieza. | BLOCKED_AUTHORIZATION · proyecto, respaldo, simulación de migraciones y verificación de staging. |
+| Cloudinary · contrato e integración | PASS_LOCAL | Firma SHA-256 y ciclo de carga/consulta/asociación/retiro comprobado mediante transportes sintéticos; validación de JPEG, PNG, WebP y 4 MiB; namespace y permisos. | BLOCKED_EXTERNAL · cuenta, imagen de prueba y recursos alojados autorizados. |
+| Webhook oficial y compras de prueba | PASS_STATIC | Contratos oficiales de firma, pago, orden mercantil y retorno revisados. Mercado Pago indica que un pago con credenciales de prueba no emite webhook; usar simulador del panel y registrar por separado la conciliación. | BLOCKED_EXTERNAL · firma alojada, eventos y transacciones verificadas con test oficial. |
+| Regresión y paquete para revisión independiente | PASS_LOCAL | Vitest, pgTAP, concurrencia, migración limpia/upgrade, Edge/axe, auditorías con 0 vulnerabilidades y reproducción Git del parche. El manifiesto fija commit, árbol y SHA-256. | BLOCKED_AUTHORIZATION · aceptación por un revisor y operaciones externas pendientes. |
+| Puesta en producción | NOT_APPLICABLE | Esta entrega prepara aceptación local. | BLOCKED_AUTHORIZATION · requiere evidencia de staging, insumos operativos y autorización de lanzamiento. |
+| CP-012 a CP-014 | NOT_APPLICABLE | Envíos y guía, notificaciones, y preparación de lanzamiento pertenecen a sus checkpoints. | NOT_APPLICABLE en esta revisión. |
 
-[Handoff y comandos ejecutados](CP011_FINAL_REVIEW_HANDOFF.md) · [Checklist externo](COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md)
+[Handoff anterior](CP011_FINAL_REVIEW_HANDOFF.md) · [Checklist externo](COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md) · [Procedimiento y acciones del propietario](ELECTROSHOP_OWNER_ACTIONS.md)
