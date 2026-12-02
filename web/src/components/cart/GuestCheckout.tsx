@@ -3,7 +3,7 @@ import { cartSignature, formatCents } from '../../data/cart';
 import { cart, useCart } from '../../data/cart-store';
 import {
   checkoutRequest, CheckoutError, checkoutSettings, currentCapability, forgetCapability, newCapability,
-  paymentRedirect, trackingPath, type Line, type Order, type Quote, type Settings,
+  paymentRedirect, trackingPath, type Line, type Order, type PaymentRedirect, type Quote, type Settings,
 } from '../../data/checkout-client';
 import { addressLength, addressLimits } from '../../data/checkout-address';
 import Checkout from './Checkout';
@@ -136,8 +136,8 @@ function GuestCheckout({ settings }: { settings: Settings }) {
       setBusy(true);
       setNotice('');
       try {
-        const result = await checkoutRequest<{ redirect: string }>('crear-pago', { action: 'resume', token: payment.token });
-        paymentRedirect(result.redirect, payment.token);
+        const result = await checkoutRequest<PaymentRedirect>('crear-pago', { action: 'resume', token: payment.token });
+        paymentRedirect(result, payment.token);
       } catch (error) { setNotice(actionMessage(error)); }
       finally { setBusy(false); pending.current = false; }
     }}>{busy ? 'Verificando…' : 'Ir al proveedor de pago'}</button>

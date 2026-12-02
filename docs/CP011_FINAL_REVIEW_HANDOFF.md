@@ -1,47 +1,55 @@
-# Electro Shop · seguimiento final de CP-011
+# Electro Shop · entrega consolidada CP-008–011
 
-Base local `e600e34ddec55aace623eb984873387ad9c9a008` en `cp-011-commercial-admin`. El parche `CP011_FINAL_REVIEW.patch` corresponde al diff entre esa base y el commit de seguimiento.
+Validación local del 1 de diciembre de 2026. La rama es `cp-011-commercial-admin` en `C:/Users/Andres/OneDrive/Escritorio/electroshop`. El HEAD inicial real era `e52b6f5d8c2c43b80e8a2cd2f6dec7dddfe0abda`, descendiente directo del HEAD indicado en la solicitud, `e600e34ddec55aace623eb984873387ad9c9a008`. La referencia local `origin/main` apuntaba a `d51227e23f86c4316224e99a8966cdef524479a6`. El índice inicial estaba vacío.
 
-## R-01 · vínculo del pago antes del primer asiento
+| Ancestro verificado | SHA |
+| --- | --- |
+| CP-008 | `cbaf90b7c7bac99b166134ae85824bdb7634bc6a` |
+| CP-009 | `89bdb2553f142f19fe24c157b9115f623bafe56b` |
+| CP-010 | `22531d3ccb409090ccd23f1ce4437540297415a4` |
+| CP-011 | `eb6f457e178f82bb20baae90b30b88af5e1e33d7` |
+| Correcciones originales | `e600e34ddec55aace623eb984873387ad9c9a008` |
+| Primer seguimiento R-01/R-02 | `e52b6f5d8c2c43b80e8a2cd2f6dec7dddfe0abda` |
 
-La prueba de regresión reprodujo el defecto sobre la base anterior. Un pago P con preferencia de A y un importe incorrecto dejaba una incidencia, pero la siguiente observación con preferencia, importe y referencias válidas de B podía aprobar B y asignarle inventario.
+El SHA exacto de esta entrega se registra junto al parche en `docs/review/consolidated/CP011_FINAL_REVIEW.commit`. También se obtiene con `git log -1 --format=%H HEAD -- docs/CP011_FINAL_REVIEW_HANDOFF.md` en la entrega. El parche en esa misma carpeta representa el diff completo desde `e52b6f5`. El archivo homónimo en la raíz corresponde al seguimiento anterior.
 
-La migración aditiva `20261202051439_checkout_payment_association_guard.sql` consulta las incidencias bajo el mismo bloqueo transaccional que protege cada pago. Un asiento existente conserva su asociación. Antes del primer asiento, una incidencia vinculada en el mismo entorno fija el pedido original. Una asociación incompatible se registra como conflicto en el pedido original. Un evento válido anterior a la incidencia abierta más reciente queda obsoleto y deduplicado. Una conciliación nueva y completamente verificada puede aprobar el pedido original y resolver sus incidencias sin perder el historial. Cuando los datos anteriores contienen más de un pedido para el mismo pago sin asiento, la ambigüedad queda en revisión.
+## Hallazgos y correcciones
 
-## R-02 · pedido seleccionado al volver del proveedor
+- **Asociación de pago y preferencia.** Las Functions validan el pago obtenido directamente del proveedor. Verifican el vendedor y entorno y comprueban la pertenencia del ID en la orden mercantil canónica antes de usar su preferencia. PostgreSQL valida referencias, moneda e importe. La búsqueda por referencia sirve para localizar un candidato y requiere la lectura canónica posterior.
+- **Excepciones y R-01.** Un importe incorrecto podía dejar solo una incidencia y permitir la reasignación posterior a otro pedido antes del primer asiento. `20261202051439` preserva el pedido original bajo bloqueo transaccional por ID de pago. La revisión consolidada detectó que la primera incidencia todavía perdía la asociación mercantil: una orden mercantil distinta, presentada con la preferencia del mismo pedido, podía sustituir a la original. `20261202055758_checkout_exception_merchant_guard.sql` conserva el ID mercantil en evidencia privada cuando hay asociación canónica; un ID contradictorio nunca reemplaza el retenido. Una observación posterior completamente validada para la asociación original puede conciliarse; una anterior a la evidencia pendiente conserva el tratamiento de evento obsoleto. Las excepciones históricas conservan su pedido y quedan con un ID mercantil nulo si ese dato nunca se almacenó. El contrato administrativo continúa mostrando solo los campos sanitizados.
+- **Direcciones.** Calle 120, exterior 20, interior 20 e instrucciones 200. Se conserva la normalización en React, Functions y restricciones de datos, con pruebas para límites, Unicode, opcionales y valores rechazados.
+- **Seguimiento y R-02.** Se conserva el enlace privado antes de salir al pago. La separación previa del almacenamiento evitaba que una visita manual sustituyera el pago en curso, pero un segundo lanzamiento reemplazaba la capacidad única y podía mostrar otro pedido al volver de un pago anterior. Además, dos entradas manuales restauraban el último enlace visto. El retorno ahora contrasta `orden` y, si llega, `preference_id` con el contexto que se guardó al redirigir. Un retorno antiguo requiere la preferencia exacta. Cada entrada manual tiene su propia clave de sesión; el historial solo guarda el identificador de esa clave. Si la sesión se pierde o no se puede recuperar el vínculo, se pide el enlace privado. La consulta elimina los parámetros del retorno y conserva el token fuera del callback; el seguimiento usa `no-referrer`, exposición mínima y hash en PostgreSQL.
+- **Índices.** Sin cambios de esquema adicionales para contactos. Se conserva el índice de correo y el índice de teléfono normalizado compatible con la búsqueda y se verifica la ausencia de duplicados.
 
-La capacidad del pago redirigido se guarda en una clave de sesión dedicada y se actualiza tras validar el destino de cada redirección. Abrir el enlace de otro pedido solo modifica el seguimiento manual. Las preferencias nuevas apuntan a `/pedido/retorno/`. Se pueden recuperar preferencias anteriores con las tres URLs de retorno originales en `/pedido/`. El retorno antiguo reconoce la consulta únicamente como señal de navegación. Una entrada antigua nueva sin consulta usa el contexto de pago si existe. Una entrada de historial marcada como seguimiento manual se recarga usando la última capacidad abierta manualmente en esa pestaña.
+Se revisaron adicionalmente las transiciones de reservas, pago, cancelación, preparación, devolución sintética y despacho; recuperación de preferencia; deduplicación; firma del webhook; asociación autenticada; RLS; privilegios, rutas de búsqueda y roles administrativos; revocación; auditoría y permisos de medios. La cuenta mexicana oficial y su comportamiento de retorno siguen pendientes de verificación alojada. [Contrato de retorno](https://www.mercadopago.com.mx/developers/es/docs/checkout-pro-preferences/configure-back-urls) · [API de orden mercantil](https://www.mercadopago.com.mx/developers/en/reference/online-payments/checkout-pro-preferences/merchant-orders/get-merchant-order/get) · [Notificaciones](https://www.mercadopago.com.mx/developers/en/docs/checkout-pro-preferences/payment-notifications)
 
-El retorno consulta únicamente la capacidad registrada para esa pestaña. Si el navegador rechaza la escritura al salir, se intenta borrar la capacidad anterior y se bloquea la redirección si se comprueba que quedó una capacidad obsoleta. Si no está disponible, se puede abrir el enlace privado guardado antes de salir. El valor de ningún parámetro del proveedor concede acceso ni confirma el pago. El token sigue en el fragmento de enlaces explícitos cuando falla el almacenamiento, se almacena como hash en PostgreSQL y no viaja en el retorno del proveedor. Las páginas mantienen no-referrer, no-store y la respuesta mínima de seguimiento.
+## Archivos y alcance
 
-## Reproducción
+- **Runtime:** `web/netlify/lib/{checkout-pro,mercado-pago}.ts`, `web/src/data/{checkout-client,checkout-paths}.ts`, `web/src/components/cart/{GuestCheckout,OrderTracking}.tsx`.
+- **Base de datos:** una migración aditiva `20261202055758_checkout_exception_merchant_guard.sql` y seis nuevas aserciones en `supabase/tests/database/commercial_corrections.test.sql`.
+- **Pruebas:** `web/src/{checkout-pro,checkout-tracking}.test.ts`, `web/scripts/{test-checkout-browser,test-db,test-commercial-migrations}.mjs`.
+- **Documentación:** `PROJECT.md`, `README.md`, `REQUISITOS_EXTERNOS.md`, `docs/{ESTADO,COMMERCIAL_EXTERNAL_SETUP,CP011_FINAL_REVIEW_HANDOFF,CP008_011_ACCEPTANCE_MATRIX,COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST}.md`.
 
-Desde `web/` ejecuta `npm.cmd run check`, `npm.cmd run lint`, `npm.cmd run test`, `npm.cmd run seed:check`, `npm.cmd run build`, las auditorías npm completa y de producción, y `npm.cmd run smoke -- --no-screenshots`. Con las migraciones aplicadas en Supabase local, ejecuta `npm.cmd run test:db`, `node scripts/test-commerce-concurrency.mjs`, `node scripts/test-checkout-browser.mjs --admin --no-screenshots` y `npm.cmd run test:admin:local`.
+## Evidencia reproducible
 
-La validación real de Mercado Pago, incluida la ruta de retorno y el vínculo orden–preferencia–pago en la cuenta autorizada, y las Functions alojadas en Netlify siguen **BLOCKED_EXTERNAL**. El checkout sigue deshabilitado por defecto. La entrega usa el proveedor simulado y conserva la validación externa de Cloudinary pendiente.
+Comandos desde `web/`, salvo el comando Git. Se usó Supabase CLI v3 contra loopback y Edge headless. El build usó DEMO y una clave pública sintética local.
 
-## Evidencia del 1 de diciembre de 2026
+| Ejecución | Resultado |
+| --- | --- |
+| `npm.cmd run check` · `npm.cmd run lint` | PASS_LOCAL · sin diagnósticos ni errores de lint. |
+| `npm.cmd run test` | PASS_LOCAL · 160 pruebas Vitest en 17 archivos. |
+| `npm.cmd run seed:check` · `npm.cmd run build` | PASS_LOCAL · semilla reproducible de 16 referencias; 10 páginas y sonda con `enabled:false`. |
+| `supabase migration up` · `npm.cmd run test:db` | PASS_LOCAL · destino 127.0.0.1, 277 pgTAP en siete archivos, incluidos 72 de correcciones. |
+| `node scripts/test-commercial-migrations.mjs` | PASS_LOCAL · dos bases aisladas; 11 migraciones desde un esquema de aplicación vacío, semilla 16/4, y 72/72 aserciones. Actualización con pedidos, accesos, ledger, excepciones y stock previos preservados. Dos sesiones compitieron por el mismo pago: la segunda esperó el bloqueo y ambos pedidos quedaron pendientes hasta validar el primero; una sola asignación. |
+| `node scripts/test-commerce-concurrency.mjs` | PASS_LOCAL · dos transacciones, una unidad, una reserva confirmada. |
+| `node scripts/test-checkout-browser.mjs --admin --no-screenshots` | PASS_LOCAL · cuatro recorridos comerciales en 360/1440 px y ambos temas, con axe; dos pagos, retornos tardíos, manipulación, recuperación, pestañas, inventario, administración, conciliación y revocación. |
+| `npm.cmd run smoke -- --no-screenshots` | PASS_LOCAL · catálogo, ficha, foco, temas y axe en cinco anchos; cuatro flujos DEMO, dos pestañas, sincronización de carrito y confirmación. |
+| `npm.cmd run test:admin:browser` · `npm.cmd run test:admin:local` | PASS_LOCAL · aislamiento, renovación, expiración, revocación, CRUD y REST con Auth local; medios con transporte simulado; axe y limpieza. |
+| `npm.cmd audit --fetch-retries=0 --fetch-timeout=20000` · `npm.cmd audit --omit=dev --fetch-retries=0 --fetch-timeout=20000` | PASS_LOCAL · 0 vulnerabilidades en cada consulta. |
+| `git diff --check` · `git diff --cached --check` | PASS_LOCAL · árbol e índice revisados; parche completo, sin binarios agregados ni credenciales. |
 
-- Pasaron 152 pruebas de Vitest y 271 aserciones de pgTAP. La suite de correcciones contiene 66 aserciones, con 19 adicionales para el vínculo antes del primer asiento, la deduplicación, la conciliación y la conservación de inventario. La carrera por la última unidad produjo una sola reserva.
-- Cuatro recorridos de Edge con axe comprobaron el retorno dedicado y antiguo, dos pedidos en la misma pestaña, recargas, pestañas independientes, reintentos y rechazo de escritura con una capacidad anterior. El runner separa los clientes sintéticos para que las nuevas consultas de navegador no compartan el límite de las pruebas directas de fallos.
-- Pasaron check, lint, seed:check, build, el smoke DEMO y la regresión de autenticación, revocación y medios con Supabase local y Cloudinary simulado. Se verificó no-referrer y noindex en la ruta de retorno.
-- Las auditorías npm completa y de producción terminaron con cero vulnerabilidades. El único cambio de dependencias actualiza el `ws` transitivo de jsdom de 8.22.0 a 8.23.1 en el lockfile. [Aviso GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)
+## Preservación y criterio de entrega
 
-## Archivos del seguimiento
+Las cuatro modificaciones locales previas eran `.env.example`, `web/.env.example`, `docs/CP004_HANDOFF.md` y la sección independiente de CP-004 de `docs/ESTADO.md`. Permanecen sin preparar en el índice. Se preservaron los 106 archivos no rastreados iniciales, incluidos capturas, parches previos y demás evidencias. El parche consolidado y su manifiesto se entregan como dos archivos nuevos sin rastrear. El índice queda vacío después del commit. Las bases sintéticas desechables y los datos de prueba se limpiaron.
 
-- `README.md`
-- `docs/COMMERCIAL_EXTERNAL_SETUP.md`
-- `docs/CP011_FINAL_REVIEW_HANDOFF.md`
-- `docs/ESTADO.md`
-- `supabase/migrations/20261202051439_checkout_payment_association_guard.sql`
-- `supabase/tests/database/commercial_corrections.test.sql`
-- `web/netlify/lib/mercado-pago.ts`
-- `web/package-lock.json`
-- `web/scripts/test-checkout-browser.mjs`
-- `web/scripts/test-db.mjs`
-- `web/src/checkout-pro.test.ts`
-- `web/src/components/cart/GuestCheckout.tsx`
-- `web/src/components/cart/OrderTracking.tsx`
-- `web/src/data/checkout-client.ts`
-- `web/src/data/checkout-paths.ts`
-- `web/src/pages/pedido/retorno.astro`
+La implementación queda lista para revisión independiente local. El checkout comercial permanece deshabilitado por defecto. La cuenta y los retornos oficiales de Mercado Pago, las Functions alojadas, la migración de staging, Cloudinary y la preparación operativa siguen **BLOCKED_EXTERNAL**. Los parámetros de navegación solamente permiten cotejar el contexto del navegador; donde el proveedor no devuelva una referencia coincidente ni la preferencia, el enlace guardado es la ruta de recuperación. [Matriz](CP008_011_ACCEPTANCE_MATRIX.md) · [Checklist externo](COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md)

@@ -64,7 +64,7 @@ describe('trusted Checkout Pro Functions', () => {
     const result = await createPaymentHandler(runtime, fetcher)(post('/pay', fixtures));
     expect(create).toHaveBeenCalledExactlyOnceWith(order);
     expect(calls(fetcher)).toEqual(['commercial_rate_limit', 'checkout_pro_attempt', 'checkout_pro_attempt']);
-    expect(await result.json()).toEqual({ reference: order.reference, redirect: option.url });
+    expect(await result.json()).toEqual({ reference: order.reference, redirect: option.url, preference: option.id });
   });
   it('reuses a durable preference for duplicate submits', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respond(true)).mockResolvedValueOnce(respond(ready));
@@ -199,10 +199,11 @@ describe('Mercado Pago HTTP adapter with synthetic transport', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
   it('sends server amounts and verified callback URLs and rejects an unrelated redirect host', async () => {
+    const callback = site + '/pedido/retorno/?orden=' + order.reference;
     const preference = {
       id: option.id, external_reference: order.reference, collector_id: 22, expires: true, expiration_date_to: order.expires_at,
       items: [{ currency_id: 'MXN', unit_price: 3.25, quantity: 1 }],
-      back_urls: { success: site + '/pedido/retorno/', pending: site + '/pedido/retorno/', failure: site + '/pedido/retorno/' },
+      back_urls: { success: callback, pending: callback, failure: callback },
       notification_url: site + '/.netlify/functions/webhook-mp?source_news=webhooks',
       sandbox_init_point: 'https://other.example.invalid/checkout/pay?pref_id=' + option.id,
     };
@@ -214,6 +215,24 @@ describe('Mercado Pago HTTP adapter with synthetic transport', () => {
       { id: 'ES-DELIVERY', title: 'Entrega manual', quantity: 1, unit_price: 0.75, currency_id: 'MXN' },
     ]);
     expect(payload.back_urls).toEqual(preference.back_urls);
+  });
+  it('accepts only the canonical preference tagged with the internal order reference', async () => {
+    const callback = site + '/pedido/retorno/?orden=' + order.reference;
+    const preference = {
+      id: option.id, external_reference: order.reference, collector_id: 22, expires: true,
+      expiration_date_to: order.expires_at, items: [{ currency_id: 'MXN', unit_price: 3.25, quantity: 1 }],
+      back_urls: { success: callback, pending: callback, failure: callback },
+      notification_url: site + '/.netlify/functions/webhook-mp?source_news=webhooks',
+      sandbox_init_point: 'https://sandbox.mercadopago.com.mx/checkout/pay?pref_id=' + option.id,
+    };
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(respond({ id: option.id })).mockResolvedValueOnce(respond(preference))
+      .mockResolvedValueOnce(respond({ id: option.id })).mockResolvedValueOnce(respond({
+        ...preference, back_urls: { ...preference.back_urls, failure: site + '/pedido/retorno/?orden=ES-0000000000000002' },
+      }));
+    const provider = createMercadoPago({ ...config, origin: site }, providerEnv, fetcher);
+    await expect(provider.create(order)).resolves.toEqual({ id: option.id, url: preference.sandbox_init_point });
+    await expect(provider.create(order)).rejects.toThrow('provider_mismatch');
   });
   it('recovers old preferences only when all return URLs match the trusted legacy route', async () => {
     const legacy = site + '/pedido/';

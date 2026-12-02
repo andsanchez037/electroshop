@@ -1,4 +1,4 @@
-import { paymentReturnPage, trackingPage } from '../../src/data/checkout-paths.ts';
+import { orderReferencePattern, paymentReturnPage, paymentReturnPath, preferenceIdPattern, trackingPage } from '../../src/data/checkout-paths.ts';
 import {
   Failure, type Config, type Env, type Fetch, type Json, record, integer, string,
 } from './commerce.ts';
@@ -28,9 +28,9 @@ export interface PaymentProvider {
 }
 
 const mxn = 'MXN';
-export const referencePattern = /^ES-[A-F0-9]{16}$/;
+export const referencePattern = orderReferencePattern;
 export const paymentIdPattern = /^\d{1,20}$/;
-const preferencePattern = /^[A-Za-z0-9_-]{1,150}$/;
+const preferencePattern = preferenceIdPattern;
 const timePattern = /^\d{4}-\d{2}-\d{2}T/;
 
 function iso(value: unknown): string {
@@ -121,7 +121,6 @@ export function createMercadoPago(config: Config, credentials: ProviderConfig, f
     return { preference: order.preference_id, merchantReference: safeReference(order.external_reference), merchantOrder: orderId };
   }
 
-  const returnUrl = config.origin + paymentReturnPage;
   const redirect = (source: string, preferenceId?: string) => {
     let url: URL;
     try { url = new URL(source); } catch { throw new Failure(502, 'provider_mismatch'); }
@@ -142,8 +141,9 @@ export function createMercadoPago(config: Config, credentials: ProviderConfig, f
     const back = record(value.back_urls);
     const expires = iso(value.expiration_date_to);
     const callbacks = [back.success, back.failure, back.pending];
-    const validCallbacks = callbacks.every(url => url === returnUrl)
-      || (allowLegacyReturn && callbacks.every(url => url === config.origin + trackingPage));
+    const validCallbacks = callbacks.every(url => url === config.origin + paymentReturnPath(order.reference))
+      || (allowLegacyReturn && [trackingPage, paymentReturnPage]
+        .some(path => callbacks.every(url => url === config.origin + path)));
     if (value.external_reference !== order.reference || identifier(value.collector_id) !== credentials.merchant
       || id !== expectedId || !Array.isArray(items) || !items.length
       || value.notification_url !== config.origin + '/.netlify/functions/webhook-mp?source_news=webhooks'
@@ -164,6 +164,7 @@ export function createMercadoPago(config: Config, credentials: ProviderConfig, f
   return {
     name: 'mercadopago', redirect,
     async create(order) {
+      const returnUrl = config.origin + paymentReturnPath(order.reference);
       const response = await api('/checkout/preferences', {
         items: moneyLines(order), external_reference: order.reference,
         back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl },

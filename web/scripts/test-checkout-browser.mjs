@@ -65,7 +65,7 @@ const checkoutRuntime = {
     name: 'mock',
     async create(order) {
       assert.ok(!preferenceOrders.has(order.reference), 'Duplicate preference creation');
-      const record = { id: randomUUID(), url: site + '/pedido/retorno/?status=approved' };
+      const record = { id: randomUUID(), url: site + '/pedido/retorno/?status=approved&orden=' + order.reference };
       preferenceOrders.set(order.reference, { ...record, order });
       return record;
     },
@@ -76,7 +76,7 @@ const checkoutRuntime = {
       const attempt = preferenceOrders.get(payment.reference);
       return { preference: attempt?.id ?? null, merchantReference: payment.reference, merchantOrder: id, currency: 'MXN', ...payment };
     },
-    redirect(url) { assert.equal(url, site + '/pedido/retorno/?status=approved'); return url; },
+    redirect(url, id) { assert.ok([...preferenceOrders.values()].some(record => record.id === id && record.url === url)); return url; },
   },
 };
 function requestJson(path, body, authorization) {
@@ -133,6 +133,8 @@ const tag = randomUUID();
 let product = tag;
 let fixture, lastAdmin, lastOrder, lastPayment, firstTracking;
 const sku = 'QA-COMMERCE-' + tag.slice(0, 8).toUpperCase();
+const otherProduct = randomUUID();
+const otherSku = sku + '-ALT';
 let browser;
 let stage = 'fixtures';
 try {
@@ -185,7 +187,8 @@ try {
       for (const method of ['getItem','setItem']) {
         const original = globalThis.Storage.prototype[method];
         globalThis.Storage.prototype[method] = function(key, ...args) {
-          const blocked = ['electroshop-checkout','electroshop-tracking'].includes(key)
+          const blocked = key === 'electroshop-checkout' || key.startsWith('electroshop-tracking:')
+            || (method === 'getItem' && key === returnKey)
             || (method === 'setItem' && key === returnKey);
           if (this === storage && blocked) throw new globalThis.DOMException('Synthetic blocked storage', 'SecurityError');
           return original.call(this, key, ...args);
@@ -257,34 +260,74 @@ try {
       await page.getByRole('heading', { name: 'Verificación de pago pendiente' }).waitFor();
       if (width === 1440 && theme === 'dark') {
         stage = 'two-order return selection';
-        assert.notEqual(firstTracking.reference, redirectOrder.reference);
+        sql("begin; insert into public.products(id,sku,name,description,category_id,price_cents,is_active,catalog_status)" +
+          " values ('" + otherProduct + "','" + otherSku + "','Fixture de retorno','Sintético','componentes',12500,true,'verified');" +
+          "insert into electroshop_private.inventory(product_id,physical) values ('" + otherProduct + "',1); commit;");
+        const otherToken = randomBytes(32).toString('hex');
+        const alternative = await requestJson('crear-pago', {
+          action: 'start', token: otherToken, key: randomUUID(), total: 12500, method: 'pickup',
+          name: 'Comprador sintético', email: 'buyer@example.invalid', items: [{ sku: otherSku, quantity: 1 }],
+        });
+        assert.equal(alternative.status, 200);
+        const otherTracking = { path: '/pedido/#' + otherToken, reference: (await alternative.json()).reference };
+        assert.notEqual(otherTracking.reference, redirectOrder.reference);
         await page.goto(site + savedPath);
-        await page.goto(site + firstTracking.path);
-        await page.getByText(firstTracking.reference, { exact: true }).waitFor();
+        await page.goto(site + otherTracking.path);
+        await page.getByText(otherTracking.reference, { exact: true }).waitFor();
         await page.reload();
-        await page.getByText(firstTracking.reference, { exact: true }).waitFor();
-        // A fresh legacy entry without a query is also restored from A's payment context.
+        await page.getByText(otherTracking.reference, { exact: true }).waitFor();
+        await page.goBack();
+        await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
+        await page.goForward();
+        await page.getByText(otherTracking.reference, { exact: true }).waitFor();
         await page.goto(site + '/checkout');
         await page.goto(site + '/pedido/');
-        await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
-        // A provider-return query can mention B. The only authority is the stored payment redirect for A.
-        const legacyReturn = site + '/pedido/?status=approved&external_reference=' + firstTracking.reference;
+        await page.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
+        const firstPreference = preferenceOrders.get(otherTracking.reference);
+        const activePreference = preferenceOrders.get(redirectOrder.reference);
+        const legacyReturn = site + '/pedido/?status=approved&external_reference=' + otherTracking.reference
+          + '&preference_id=' + activePreference.id;
         await page.goto(legacyReturn);
         await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
-        assert.equal(await page.getByText(firstTracking.reference, { exact: true }).count(), 0);
+        assert.equal(await page.getByText(otherTracking.reference, { exact: true }).count(), 0);
         assert.equal(new globalThis.URL(page.url()).pathname, '/pedido/retorno/');
-        await page.goto(site + '/pedido/retorno/');
+        await page.reload();
+        for (const status of ['approved', 'pending', 'failure']) {
+          await page.goto(site + '/pedido/retorno/?orden=' + redirectOrder.reference + '&status=' + status);
+          await page.getByRole('heading', { name: 'Verificación de pago pendiente' }).waitFor();
+          await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
+        }
+        await page.goto(site + '/pedido/retorno/?orden=' + redirectOrder.reference + '&preference_id=' + firstPreference.id);
+        await page.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
+        await page.goto(site + otherTracking.path);
+        await page.getByRole('button', { name: 'Volver al pago' }).click();
+        await page.waitForURL('**/pedido/retorno/');
+        await page.getByText(otherTracking.reference, { exact: true }).waitFor();
+        await page.goto(activePreference.url);
+        await page.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
+        assert.equal(await page.getByText(otherTracking.reference, { exact: true }).count(), 0);
+        await page.reload();
+        await page.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
+        await page.goto(site + savedPath);
+        await page.getByRole('button', { name: 'Volver al pago' }).click();
+        await page.waitForURL('**/pedido/retorno/');
         await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
         const separate = await context.newPage();
-        await separate.goto(site + firstTracking.path);
-        await separate.getByText(firstTracking.reference, { exact: true }).waitFor();
+        await separate.goto(site + otherTracking.path);
+        await separate.getByText(otherTracking.reference, { exact: true }).waitFor();
         await separate.goto(legacyReturn);
         await separate.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
         await separate.goto(site + '/checkout');
         await separate.goto(site + '/pedido/');
         await separate.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
-        await separate.goto(site + firstTracking.path);
-        await separate.getByText(firstTracking.reference, { exact: true }).waitFor();
+        await separate.goto(site + otherTracking.path);
+        await separate.getByText(otherTracking.reference, { exact: true }).waitFor();
+        await separate.getByRole('button', { name: 'Volver al pago' }).click();
+        await separate.waitForURL('**/pedido/retorno/');
+        await separate.getByText(otherTracking.reference, { exact: true }).waitFor();
+        await separate.evaluate(() => globalThis.sessionStorage.clear());
+        await separate.reload();
+        await separate.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
         await separate.close();
       }
       await page.reload();
@@ -294,14 +337,14 @@ try {
         page.getByRole('button', { name: 'Volver al pago' }).click(),
       ]);
     }
-    assert.equal(preferenceOrders.size, beforePreference + 1);
+    assert.equal(preferenceOrders.size, beforePreference + (width === 1440 && theme === 'dark' ? 2 : 1));
     stage = 'verification pending';
     await page.getByRole('heading', { name: 'Verificación de pago pendiente' }).waitFor();
     assert.ok(!page.url().includes('approved'));
     assert.ok(await page.evaluate(() => globalThis.localStorage.getItem('electroshop-cart') !== null));
     assert.equal(await page.locator('meta[name="referrer"]').getAttribute('content'), 'no-referrer');
     await evidence(page, 'verificacion', width, theme);
-    const last = [...preferenceOrders.values()].at(-1).order;
+    const last = redirectOrder;
     const id = String(10000000000 + Number.parseInt(tag.slice(0, 8), 16) + observations.size);
     observations.set(id, { id, reference: last.reference, cents: last.total_cents, refund: 0, state: 'approved', observed: new Date().toISOString() });
     stage = 'verified webhook';
@@ -432,7 +475,7 @@ try {
   await browser?.close();
   if (server.listening) await new Promise((done) => server.close(done));
   product = sql("select id from public.products where sku='" + sku + "';") || product;
-  const orderKeys = "select order_id as id from electroshop_private.order_items where product_id='" + product + "'";
+  const orderKeys = "select order_id as id from electroshop_private.order_items where product_id in ('" + product + "','" + otherProduct + "')";
   const orderIds = sql('select id from (' + orderKeys + ') matched;').split(/\r?\n/).filter(Boolean);
   sql('begin; delete from electroshop_private.payment_events where provider=\'mock\' and provider_id in (select provider_id from electroshop_private.payments where order_id in (' + orderKeys + ') union select provider_id from electroshop_private.payment_exceptions where order_id in (' + orderKeys + '));' +
     ['payment_exceptions','payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
@@ -441,7 +484,8 @@ try {
     orderIds.map((id) => "'" + id + "'").concat("''").join(',') + "); delete from electroshop_private.inventory_movements where product_id='" +
     product + "'; delete from electroshop_private.commercial_audit where product_id='" + product +
     "'; delete from electroshop_private.inventory where product_id='" + product +
-    "'; delete from public.products where id='" + product + "'; commit;");
+    "'; delete from electroshop_private.inventory where product_id='" + otherProduct +
+    "'; delete from public.products where id in ('" + product + "','" + otherProduct + "'); commit;");
   const buckets = ['127.0.0.1','127.0.0.2'].flatMap(ip => ['checkout','new-payment','availability','commercial-admin','stock'].map(scope =>
     createHmac('sha256', cfg.rateSecret).update(scope + ':' + ip).digest('hex')));
   sql('delete from electroshop_private.commercial_rate where bucket in (' +

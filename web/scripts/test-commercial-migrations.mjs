@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { readdirSync, readFileSync } from 'node:fs';
+import process from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { URL } from 'node:url';
+import { completeTap, isLocalDocker } from './db-test-results.mjs';
+
+const docker = (args, input) => spawnSync('docker', args, {
+  input, encoding: 'utf8', timeout: 30000, windowsHide: true, maxBuffer: 4 * 1024 * 1024,
+});
+assert.equal(process.argv.length, 2);
+const endpoint = docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
+assert.equal(endpoint.status, 0);
+assert.ok(isLocalDocker(process.env.DOCKER_HOST || endpoint.stdout.trim()), 'Local Docker required');
+const container = 'supabase_db_electroshop-local';
+const labels = docker(['inspect', '--format', '{{ index .Config.Labels "com.supabase.cli.project" }}', container]);
+assert.equal(labels.status, 0);
+assert.equal(labels.stdout.trim(), 'electroshop-local');
+
+const args = (db) => ['exec', '-i', container, 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', db];
+function sql(db, input, description) {
+  const result = docker(args(db), input);
+  assert.equal(result.status, 0, description + ': ' + (result.stderr ?? '').match(/ERROR:[^\r\n]+/)?.[0]);
+  return result.stdout.trim().replace(/\r/g, '');
+}
+const auth = docker(['exec', container, 'pg_dump', '-U', 'postgres', '-d', 'postgres', '--schema-only', '--schema=auth', '--no-owner']);
+assert.equal(auth.status, 0, 'Supabase Auth schema-only dump failed');
+const migrations = new URL('../../supabase/migrations/', import.meta.url);
+const files = readdirSync(migrations).filter(name => /^\d{14}_.+\.sql$/.test(name)).sort();
+const seed = readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8');
+const correction = '20261201145926_commercial_review_corrections.sql';
+assert.ok(files.includes(correction));
+const run = randomBytes(6).toString('hex');
+const product = randomUUID();
+const payment = '9900811';
+const tokens = Array.from({ length: 3 }, () => randomBytes(32).toString('hex'));
+const keys = Array.from({ length: 3 }, () => randomUUID());
+const guest = index => "public.commercial_guest('get','" + tokens[index] + "',null,null,null)";
+const reference = index => '(' + guest(index) + "->>'reference')";
+const preference = index => 'qa-migration-pref-' + index;
+const observation = (event, index, amount, merchantOrder, id = payment) =>
+  "select public.checkout_pro_verified_observation('test','mercadopago','" + event + "','" + id + "'," +
+  reference(index) + ',' + reference(index) + ",'" + preference(index) + "','" + merchantOrder +
+  "','approved'," + amount + ",0,'MXN',clock_timestamp(),null);";
+const inventory = "select physical||':'||reserved from electroshop_private.inventory where product_id='" + product + "';";
+const state = "select (" + guest(0) + "->>'payment') || ':' || (" + guest(1) + "->>'payment'); " + inventory;
+
+function reserve(db, count) {
+  sql(db, "begin; insert into public.products(id,sku,name,description,category_id,price_cents,is_active,catalog_status)" +
+    " values ('" + product + "','QA-MIGRATION','Synthetic fixture','Synthetic','componentes',125,true,'verified');" +
+    "insert into electroshop_private.inventory(product_id,physical) values ('" + product + "'," + count + "); commit;", 'Fixture inventory');
+  for (let i = 0; i < count; i++) {
+    const token = tokens[i];
+    sql(db, "select public.checkout_pro_attempt('claim','" + token + "','" + keys[i] +
+      "','{\"method\":\"pickup\",\"name\":\"Fixture\",\"email\":\"buyer@example.invalid\",\"items\":[{\"sku\":\"QA-MIGRATION\",\"quantity\":1}]}'" +
+      ",'{\"pickup\":true,\"reservation_minutes\":20}',125,'mercadopago','test',null,null);" +
+      "select public.checkout_pro_attempt('ready','" + token + "',null,null,null,null,'mercadopago','test','" +
+      preference(i) + "','https://example.invalid/checkout/');", 'Fixture order and preference');
+  }
+}
+
+async function race(db) {
+  const tag = 'cp011-race-' + run;
+  const first = spawn('docker', args(db), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  const firstDone = once(first, 'close');
+  let second;
+  try {
+    first.stdin.write("begin; set local idle_in_transaction_session_timeout='15s'; set local role service_role;\n" +
+      observation('first', 0, 124, '801') + '\n');
+    const [created] = await once(first.stdout, 'data', { signal: globalThis.AbortSignal.timeout(6000) });
+    assert.equal(String(created).trim(), 'exception');
+    second = spawn('docker', args(db), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const secondDone = once(second, 'close');
+    let outcome = '';
+    second.stdout.on('data', chunk => { outcome += String(chunk); });
+    second.stdin.end("set application_name='" + tag + "'; set statement_timeout='10s'; set role service_role;\n" +
+      observation('other', 1, 125, '802'));
+    let locked = false;
+    for (let i = 0; i < 20 && !locked; i++) {
+      locked = sql(db, "select exists(select 1 from pg_stat_activity where application_name='" + tag +
+        "' and wait_event_type='Lock' and wait_event='advisory');", 'Observe payment lock') === 't';
+      if (!locked) await delay(100);
+    }
+    assert.ok(locked, 'The conflicting transaction must wait on the payment lock');
+    first.stdin.end('commit;\n');
+    assert.equal((await firstDone)[0], 0);
+    assert.equal((await secondDone)[0], 0);
+    assert.equal(outcome.trim(), 'exception');
+    assert.equal(sql(db, state + "select count(*) from electroshop_private.payments where provider_id='" + payment +
+      "'; select count(distinct order_id)||':'||count(*) from electroshop_private.payment_exceptions where provider_id='" +
+      payment + "';", 'Conflicting orders and stock'), 'pending:pending\n2:2\n0\n1:2');
+    assert.equal(sql(db, observation('other', 1, 125, '802') + observation('different-merchant', 0, 125, '802')
+      + observation('correct', 0, 125, '801') + observation('correct', 0, 125, '801') + state,
+    'Revalidated original association and duplicate delivery'), 'duplicate\nexception\nrecorded\nduplicate\napproved:pending\n1:1');
+  } finally {
+    first.stdin.destroy();
+    second?.stdin.destroy();
+    await firstDone;
+    if (second && second.exitCode === null) second.kill();
+  }
+}
+
+for (const mode of ['fresh', 'upgrade']) {
+  const db = 'cp011_' + mode + '_' + run;
+  assert.match(db, /^cp011_(fresh|upgrade)_[0-9a-f]{12}$/);
+  sql('postgres', 'create database ' + db + ' template template0;', 'Create scratch database');
+  try {
+    sql(db, 'create schema extensions; create extension pgcrypto with schema extensions;' +
+      'grant usage on schema extensions to anon,authenticated,service_role;', 'Bootstrap local Supabase extensions');
+    sql(db, auth.stdout.replace(/^ALTER DEFAULT PRIVILEGES .+;\r?$/gm, ''), 'Bootstrap Auth schema');
+    assert.equal(sql(db, "select to_regclass('public.products') is null;", 'Verify empty application schema'), 't');
+    for (const file of files) {
+      sql(db, readFileSync(new URL(file, migrations), 'utf8'), file);
+      if (mode === 'upgrade' && file === correction) {
+        sql(db, seed, 'Reference catalog');
+        reserve(db, 3);
+        assert.equal(sql(db, observation('legacy-invalid', 0, 124, '801') +
+          observation('legacy-approved', 2, 125, '803', '9900812'), 'Pre-upgrade ledger and exception'), 'exception\nrecorded');
+      }
+    }
+    if (mode === 'fresh') {
+      sql(db, seed, 'Reference catalog');
+      assert.equal(sql(db, 'select count(*) from public.products; select count(*) from public.categories;', 'Verify catalog seed'), '16\n4');
+      const tests = new URL('../../supabase/tests/database/commercial_corrections.test.sql', import.meta.url);
+      assert.ok(completeTap(sql(db, readFileSync(tests, 'utf8'), 'Clean schema pgTAP'), 72));
+      reserve(db, 2);
+      await race(db);
+      globalThis.console.log('PASS: ' + files.length + ' migrations from an empty application schema; seed 16/4; pgTAP 72/72; concurrent payment race and deduplication.');
+    } else {
+      assert.equal(sql(db, state + "select " + guest(2) + "->>'payment'; select count(*) from electroshop_private.payment_exceptions where provider_id='" +
+        payment + "' and merchant_order_id is null; select merchant_order_id from electroshop_private.payments where provider_id='9900812';",
+      'Upgrade retains capabilities, legacy exception, payment and inventory'), 'pending:pending\n2:2\napproved\n1\n803');
+      assert.equal(sql(db, observation('after-upgrade-conflict', 1, 125, '802') + state +
+        observation('after-upgrade-correct', 0, 125, '801') + state, 'Upgrade protects historical order binding'),
+      'exception\npending:pending\n2:2\nrecorded\napproved:pending\n1:1');
+      globalThis.console.log('PASS: both additive guard migrations preserved existing guest access, ledger, exceptions and inventory; prior association remains enforceable.');
+    }
+  } finally {
+    sql('postgres', 'drop database ' + db + ' with (force);', 'Remove isolated test database');
+  }
+}

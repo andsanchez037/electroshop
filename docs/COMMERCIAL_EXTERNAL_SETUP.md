@@ -16,6 +16,7 @@ Aplica primero las migraciones de catálogo, RLS y Auth previas. Aplica después
 | CP-011 | `20261201063708_commercial_administration.sql` |
 | Revisión CP-009–011 | `20261201145926_commercial_review_corrections.sql` |
 | Seguimiento final CP-011 | `20261202051439_checkout_payment_association_guard.sql` |
+| Revisión consolidada CP-008–011 | `20261202055758_checkout_exception_merchant_guard.sql` |
 
 | Function | Frontera |
 | --- | --- |

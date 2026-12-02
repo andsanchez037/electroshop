@@ -285,3 +285,9 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - R-01 conserva el vínculo del pago desde su primera incidencia y bloquea una segunda asociación antes del primer asiento. R-02 separa el retorno de pago de la consulta manual mediante una capacidad por pestaña.
 - Pasaron 152 Vitest, 271 pgTAP, concurrencia, Edge y axe, smoke DEMO, medios y autenticación locales, check, lint, seed, build y auditorías npm.
 - Mercado Pago real y el retorno alojado en Netlify siguen pendientes de validación externa. [Handoff y archivos](CP011_FINAL_REVIEW_HANDOFF.md)
+
+### 2026-12-01 — Revisión consolidada CP-008–011 / PASS_LOCAL
+
+- R-01 conserva la orden mercantil de la primera observación vinculada aun sin asiento. R-02 comprueba la coincidencia del retorno con el pago activo y preserva el seguimiento propio de cada entrada del historial.
+- `supabase/migrations/20261202055758_checkout_exception_merchant_guard.sql`, Functions Checkout Pro, `web/src/data/checkout-*.ts` e islas de checkout/seguimiento. El runner `node scripts/test-commercial-migrations.mjs` verifica las 11 migraciones desde cero, la actualización con datos y la carrera real de dos transacciones por un pago.
+- Evidencia local, comandos y preservación del árbol en el [handoff](CP011_FINAL_REVIEW_HANDOFF.md). Checkout comercial deshabilitado. Mercado Pago, Netlify, Supabase y Cloudinary alojados conservan criterios [BLOCKED_EXTERNAL](COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md).

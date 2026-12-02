@@ -53,7 +53,10 @@ export function createPaymentHandler(runtime: PaymentRuntime | undefined, fetche
       }
     }
     if (!output.checkout_url || !output.preference_id) throw new Failure(503, 'payment_review');
-    return jsonResponse({ reference: output.order.reference, redirect: provider.redirect(output.checkout_url, output.preference_id) });
+    return jsonResponse({
+      reference: output.order.reference, preference: output.preference_id,
+      redirect: provider.redirect(output.checkout_url, output.preference_id),
+    });
   });
 }
 

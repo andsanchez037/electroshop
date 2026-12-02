@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(66);
+select plan(72);
 
 insert into auth.users(id,aud,role) values
  ('f1111111-1111-4111-8111-111111111111','authenticated','authenticated'),
@@ -99,6 +99,11 @@ select is(public.commercial_admin_mutate(pg_temp.admin_id(),'prepare',pg_temp.re
 select is(public.commercial_admin_read(pg_temp.admin_id(),'inventory','{"filter":"QA-CORRECTIONS"}')#>>'{0,physical}','4','Reconciliation never allocates twice');
 -- A different preference cannot reassign a payment first observed with an amount mismatch.
 select is(pg_temp.check_payment('pre-ledger-mismatch','92','qa-correction-3',pg_temp.ref(3),pg_temp.ref(3),224,'MXN','503'),'exception','First association survives an amount mismatch');
+select is(pg_temp.check_payment('pre-ledger-different-merchant','92','qa-correction-3',pg_temp.ref(3),pg_temp.ref(3),225,'MXN','999'),'exception','Same preference cannot substitute another merchant order before the first ledger entry');
+select is(pg_temp.check_payment('pre-ledger-different-merchant','92','qa-correction-3',pg_temp.ref(3),pg_temp.ref(3),225,'MXN','999'),'duplicate','Merchant conflict delivery is idempotent');
+select is(pg_temp.guest(3)->>'payment','pending','A different merchant order cannot change payment state');
+select is(pg_temp.guest(3)->>'fulfillment','awaiting_payment','A different merchant order cannot change fulfillment');
+select ok(not (pg_temp.exceptions(pg_temp.ref(3))->0 ? 'merchant_order_id'),'Administration receives sanitized evidence');
 select is(pg_temp.check_payment('pre-ledger-conflict','92','qa-correction-4',pg_temp.ref(4),pg_temp.ref(4),225,'MXN','504'),'exception','Contradictory preference cannot allocate another order before the first ledger record');
 select is(pg_temp.check_payment('pre-ledger-conflict','92','qa-correction-4',pg_temp.ref(4),pg_temp.ref(4),225,'MXN','504'),'duplicate','Conflicting event is idempotent');
 select ok(pg_temp.exceptions(pg_temp.ref(3)) @> '[{"provider_id":"92","code":"association_conflict"}]','Conflict remains visible on the original order');
@@ -121,5 +126,7 @@ select is(jsonb_array_length(pg_temp.exceptions(pg_temp.ref(3))),2,'Both histori
 select is(public.commercial_admin_read(pg_temp.admin_id(),'inventory','{"filter":"QA-CORRECTIONS"}')#>>'{0,physical}','3','Only one physical allocation was made');
 select is(public.commercial_admin_read(pg_temp.admin_id(),'inventory','{"filter":"QA-CORRECTIONS"}')#>>'{0,reserved}','2','Only original order reservation was allocated');
 reset role;
+select is((select distinct merchant_order_id from electroshop_private.payment_exceptions
+  where provider_id='92' and merchant_order_id is not null),'503','Only the original canonical merchant order was retained');
 select * from finish();
 rollback;

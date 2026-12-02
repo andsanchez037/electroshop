@@ -1,5 +1,5 @@
 import { loadProducts } from './catalog';
-import { paymentReturnPage, trackingPage } from './checkout-paths';
+import { orderReferencePattern, paymentReturnPage, preferenceIdPattern, trackingPage } from './checkout-paths';
 
 export interface Settings { enabled: boolean; pickup: boolean; manual: boolean; simulatedProvider: boolean }
 export interface Line { sku: string; name: string; quantity: number; unit_cents: number }
@@ -77,21 +77,20 @@ export function newCapability(cart: string): Capability {
 export function forgetCapability() {
   try { sessionStorage.removeItem(storageKey); } catch { /* Safe if storage was unavailable. */ }
 }
-const trackingKey = 'electroshop-tracking';
 const paymentReturnKey = 'electroshop-payment-return';
 
-function readTrackingToken(key: string) {
-  try {
-    const token = sessionStorage.getItem(key);
-    return token && validToken.test(token) ? token : undefined;
-  } catch { return undefined; }
-}
+interface ReturnContext { token: string; reference: string; preference: string }
+export type PaymentRedirect = Omit<ReturnContext, 'token'> & { redirect: string };
 
-function storeTrackingToken(key: string, token: string) {
+function readPaymentReturn(): ReturnContext | undefined {
   try {
-    sessionStorage.setItem(key, token);
-    return sessionStorage.getItem(key) === token;
-  } catch { return false; }
+    const raw = sessionStorage.getItem(paymentReturnKey);
+    if (!raw || raw.length > 512) return;
+    const context = JSON.parse(raw) as ReturnContext;
+    if (context && typeof context.token === 'string' && validToken.test(context.token)
+      && typeof context.reference === 'string' && orderReferencePattern.test(context.reference)
+      && typeof context.preference === 'string' && preferenceIdPattern.test(context.preference)) return context;
+  } catch { return undefined; }
 }
 
 export function trackingFragment() {
@@ -103,23 +102,45 @@ export function trackingToken() {
   const { hash, pathname, search } = window.location;
   const fromLink = trackingFragment();
   const isReturn = pathname === paymentReturnPage || pathname + '/' === paymentReturnPage;
-  if (fromLink) {
-    // Keep the fragment when storage is blocked so the explicit link survives a reload.
-    const stored = storeTrackingToken(trackingKey, fromLink);
-    if (stored || isReturn || search) history.replaceState({ electroshopTracking: 'manual' }, '', trackingPage + (stored ? '' : hash));
+  if (fromLink && !isReturn && !search) {
+    try {
+      const entry = 'electroshop-tracking:' + crypto.randomUUID();
+      sessionStorage.setItem(entry, fromLink);
+      if (sessionStorage.getItem(entry) === fromLink) {
+        history.replaceState({ electroshopTracking: 'manual', entry }, '', trackingPage);
+      }
+    } catch { /* The private fragment remains available when storage is blocked. */ }
     return fromLink;
   }
-  const paymentReturn = readTrackingToken(paymentReturnKey);
-  // A fresh legacy callback can have no query. An explicit tracking view marks its history entry for reloads.
-  const legacyReturn = !!paymentReturn && history.state?.electroshopTracking !== 'manual';
-  if (isReturn || search || legacyReturn) {
-    if (!isReturn || search) history.replaceState(null, '', paymentReturnPage);
-    return paymentReturn;
+  if (search || isReturn) {
+    const context = readPaymentReturn();
+    const params = new URLSearchParams(search);
+    const references = params.getAll('orden');
+    const preferences = params.getAll('preference_id');
+    const saved = history.state?.electroshopTracking === 'return' ? history.state : undefined;
+    // Callback fields only gate the active capability. They cannot select a different one.
+    const matches = context && (search
+      ? (references.length === 1 ? references[0] === context.reference : references.length === 0 && preferences.length === 1)
+        && (preferences.length === 0 || (preferences.length === 1 && preferences[0] === context.preference))
+      : saved?.reference === context.reference && saved?.preference === context.preference);
+    if (search || hash) history.replaceState(matches ? {
+      electroshopTracking: 'return', reference: context.reference, preference: context.preference,
+    } : null, '', paymentReturnPage);
+    return matches ? context.token : undefined;
   }
-  return history.state?.electroshopTracking === 'manual' ? readTrackingToken(trackingKey) : undefined;
+  const entry = history.state?.electroshopTracking === 'manual' ? history.state.entry : undefined;
+  if (hash || typeof entry !== 'string' || !/^electroshop-tracking:[a-f0-9-]{36}$/.test(entry)) return;
+  try {
+    const manual = sessionStorage.getItem(entry);
+    return manual && validToken.test(manual) ? manual : undefined;
+  } catch { return undefined; }
 }
 
-export function paymentRedirect(redirect: string, token: string) {
+export function paymentRedirect({ redirect, reference, preference }: PaymentRedirect, token: string) {
+  if (!validToken.test(token) || typeof reference !== 'string' || !orderReferencePattern.test(reference)
+    || typeof preference !== 'string' || !preferenceIdPattern.test(preference) || typeof redirect !== 'string') {
+    throw new CheckoutError('unavailable', 400);
+  }
   const url = new URL(redirect, window.location.origin);
   if (url.username || url.password || url.hash) throw new CheckoutError('unavailable', 400);
   if (url.origin !== window.location.origin && (url.protocol !== 'https:' || url.port
@@ -127,10 +148,13 @@ export function paymentRedirect(redirect: string, token: string) {
     throw new CheckoutError('unavailable', 400);
   }
   if (url.origin === window.location.origin && url.pathname !== paymentReturnPage && url.pathname !== trackingPage) throw new CheckoutError('unavailable', 400);
-  if (!storeTrackingToken(paymentReturnKey, token)) {
-    // A browser that rejects this write may still have an older capability in the slot.
+  const context = JSON.stringify({ token, reference, preference });
+  try {
+    sessionStorage.setItem(paymentReturnKey, context);
+    if (sessionStorage.getItem(paymentReturnKey) !== context) throw new CheckoutError('payment_review', 409);
+  } catch {
     try { sessionStorage.removeItem(paymentReturnKey); } catch { /* The saved link is the recovery path. */ }
-    if (readTrackingToken(paymentReturnKey)) throw new CheckoutError('payment_review', 409);
+    if (readPaymentReturn()) throw new CheckoutError('payment_review', 409);
   }
   window.location.assign(url.href);
 }

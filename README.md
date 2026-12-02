@@ -14,7 +14,7 @@ CP-011 agrega a `/admin` resumen, inventario físico, pedidos, pagos y clientes.
 
 La corrección de revisión de CP-009 a CP-011 añade comprobación de la preferencia y orden comercial, incidencias conciliables, límites consistentes de dirección y un enlace de seguimiento antes de ir al proveedor. [Handoff de correcciones](docs/CP011_CORRECTIONS_HANDOFF.md)
 
-El seguimiento final de CP-011 protege el vínculo del pago antes del primer asiento y separa el retorno del proveedor de la consulta manual de pedidos. [Correcciones, pruebas y bloqueo externo](docs/CP011_FINAL_REVIEW_HANDOFF.md)
+La revisión consolidada CP-008–011 protege el vínculo del pago y su orden mercantil antes del primer asiento. Los retornos tardíos requieren coincidencia con la preferencia o referencia del pago iniciado en esa pestaña. Si no hay coincidencia, el comprador puede recuperar su pedido con el enlace privado. Desde `web/`, ejecuta `node scripts/test-commercial-migrations.mjs` con Docker y Supabase locales para reproducir la migración limpia, la actualización con datos y la carrera de pagos en bases desechables. [Handoff](docs/CP011_FINAL_REVIEW_HANDOFF.md) · [Matriz](docs/CP008_011_ACCEPTANCE_MATRIX.md) · [Checklist externo](docs/COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md)
 
 ## Ejecutar en Windows / VS Code
 

@@ -25,7 +25,7 @@ if (context.status !== 0 || !isLocalDocker(endpoint)) {
 const engine = run('docker', ['version', '--format', '{{.Server.Os}}']);
 if (engine.status !== 0 || engine.stdout.trim() !== 'linux') stop('BLOCKED_EXTERNAL: motor Docker Linux local no disponible.', 2);
 // Archivos/recuentos fijos; no aceptar destinos o planes desde argumentos externos.
-for (const [file, count] of [['catalog_rls.test.sql', 53], ['admin_access.test.sql', 16], ['commercial_catalog.test.sql', 27], ['commercial_orders.test.sql', 37], ['checkout_pro.test.sql', 28], ['commercial_admin.test.sql', 44], ['commercial_corrections.test.sql', 66]]) {
+for (const [file, count] of [['catalog_rls.test.sql', 53], ['admin_access.test.sql', 16], ['commercial_catalog.test.sql', 27], ['commercial_orders.test.sql', 37], ['checkout_pro.test.sql', 28], ['commercial_admin.test.sql', 44], ['commercial_corrections.test.sql', 72]]) {
 // CLI 3 eliminó --local: sin --remote el destino es exclusivamente local.
 const result = run('supabase', ['test', 'db', `supabase/tests/database/${file}`, ...(major === 2 ? ['--local'] : []), '--workdir', root]);
 const output = (result.stdout ?? '') + (result.stderr ?? '');

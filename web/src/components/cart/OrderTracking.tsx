@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatCents } from '../../data/cart';
 import { cart } from '../../data/cart-store';
 import {
-  checkoutRequest, CheckoutError, currentCapability, forgetCapability, paymentRedirect, trackingFragment, trackingToken, type Order,
+  checkoutRequest, CheckoutError, currentCapability, forgetCapability, paymentRedirect, trackingToken, type Order, type PaymentRedirect,
 } from '../../data/checkout-client';
 import { actionMessage, OrderLines, SaveTrackingLink } from './GuestCheckout';
 
@@ -36,12 +36,15 @@ export default function OrderTracking() {
       setToken(access);
       setStatus(access ? 'loading' : 'missing');
     }
-    function followFragment() {
-      if (trackingFragment()) readLink();
-    }
     readLink();
-    window.addEventListener('hashchange', followFragment);
-    return () => window.removeEventListener('hashchange', followFragment);
+    window.addEventListener('hashchange', readLink);
+    window.addEventListener('popstate', readLink);
+    window.addEventListener('pageshow', readLink);
+    return () => {
+      window.removeEventListener('hashchange', readLink);
+      window.removeEventListener('popstate', readLink);
+      window.removeEventListener('pageshow', readLink);
+    };
   }, []);
 
   useEffect(() => {
@@ -77,9 +80,9 @@ export default function OrderTracking() {
     setRetrying(true);
     setNotice('');
     try {
-      const result = await checkoutRequest<{ redirect: string }>('crear-pago', { action: 'resume', token });
+      const result = await checkoutRequest<PaymentRedirect>('crear-pago', { action: 'resume', token });
       if (activeToken.current !== token) return;
-      paymentRedirect(result.redirect, token);
+      paymentRedirect(result, token);
     } catch (error) { setNotice(actionMessage(error)); }
     finally { pending.current = false; setRetrying(false); }
   }
