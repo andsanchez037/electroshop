@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(47);
+select plan(66);
 
 insert into auth.users(id,aud,role) values
  ('f1111111-1111-4111-8111-111111111111','authenticated','authenticated'),
@@ -97,6 +97,29 @@ select is(jsonb_array_length(pg_temp.exceptions()),0,'Resolved incidents leave t
 select is(public.commercial_admin_mutate(pg_temp.admin_id(),'prepare',pg_temp.ref(1),'f6666666-6666-4666-8666-666666666666',null,null)->>'fulfillment',
   'preparing','Fulfillment resumes after verification');
 select is(public.commercial_admin_read(pg_temp.admin_id(),'inventory','{"filter":"QA-CORRECTIONS"}')#>>'{0,physical}','4','Reconciliation never allocates twice');
+-- A different preference cannot reassign a payment first observed with an amount mismatch.
+select is(pg_temp.check_payment('pre-ledger-mismatch','92','qa-correction-3',pg_temp.ref(3),pg_temp.ref(3),224,'MXN','503'),'exception','First association survives an amount mismatch');
+select is(pg_temp.check_payment('pre-ledger-conflict','92','qa-correction-4',pg_temp.ref(4),pg_temp.ref(4),225,'MXN','504'),'exception','Contradictory preference cannot allocate another order before the first ledger record');
+select is(pg_temp.check_payment('pre-ledger-conflict','92','qa-correction-4',pg_temp.ref(4),pg_temp.ref(4),225,'MXN','504'),'duplicate','Conflicting event is idempotent');
+select ok(pg_temp.exceptions(pg_temp.ref(3)) @> '[{"provider_id":"92","code":"association_conflict"}]','Conflict remains visible on the original order');
+select is(jsonb_array_length(pg_temp.exceptions(pg_temp.ref(4))),0,'Contradictory preference does not attach evidence to the second order');
+select is(pg_temp.guest(3)->>'payment','pending','Original order remains unpaid during conflict');
+select is(pg_temp.guest(4)->>'payment','pending','Second order remains unpaid during conflict');
+select is(public.commercial_admin_read(pg_temp.admin_id(),'inventory','{"filter":"QA-CORRECTIONS"}')#>>'{0,physical}','4','Conflicting observation preserves physical inventory');
+select is(public.commercial_admin_read(pg_temp.admin_id(),'inventory','{"filter":"QA-CORRECTIONS"}')#>>'{0,reserved}','3','Conflicting observation preserves reservations');
+select is(pg_temp.check_payment('pre-ledger-stale','92','qa-correction-3',pg_temp.ref(3),pg_temp.ref(3),225,'MXN','503',interval '-1 minute'),'stale','Older valid observation does not bypass newer unresolved conflict');
+select is(pg_temp.check_payment('pre-ledger-stale','92','qa-correction-3',pg_temp.ref(3),pg_temp.ref(3),225,'MXN','503',interval '-1 minute'),'duplicate','Stale event is durably deduplicated');
+select is(public.commercial_admin_mutate(pg_temp.admin_id(),'reconcile_claim',pg_temp.ref(3),'f8888888-8888-4888-8888-888888888888',null,'92')->>'reference',pg_temp.ref(3),'Reconciliation targets the original association');
+select is(public.commercial_admin_reconcile(pg_temp.admin_id(),'f8888888-8888-4888-8888-888888888888',
+  jsonb_build_object('environment','test','provider','mercadopago','payment','92','reference',pg_temp.ref(3),'merchant_reference',pg_temp.ref(3),
+    'preference','qa-correction-3','merchant_order','503','status','approved','cents',225,'refund',0,'currency','MXN','observed',clock_timestamp())),
+  'recorded','Fresh verified reconciliation can approve the original order');
+select is(pg_temp.guest(3)->>'payment','approved','Original order alone receives approval');
+select is(pg_temp.guest(4)->>'payment','pending','Other order stays unpaid after reconciliation');
+select is(jsonb_array_length(pg_temp.exceptions()),0,'Successful review closes open evidence');
+select is(jsonb_array_length(pg_temp.exceptions(pg_temp.ref(3))),2,'Both historical exceptions remain available');
+select is(public.commercial_admin_read(pg_temp.admin_id(),'inventory','{"filter":"QA-CORRECTIONS"}')#>>'{0,physical}','3','Only one physical allocation was made');
+select is(public.commercial_admin_read(pg_temp.admin_id(),'inventory','{"filter":"QA-CORRECTIONS"}')#>>'{0,reserved}','2','Only original order reservation was allocated');
 reset role;
 select * from finish();
 rollback;

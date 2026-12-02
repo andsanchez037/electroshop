@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatCents } from '../../data/cart';
 import { cart } from '../../data/cart-store';
 import {
-  checkoutRequest, CheckoutError, currentCapability, forgetCapability, paymentRedirect, rememberTrackingToken, trackingFragment, trackingToken, type Order,
+  checkoutRequest, CheckoutError, currentCapability, forgetCapability, paymentRedirect, trackingFragment, trackingToken, type Order,
 } from '../../data/checkout-client';
 import { actionMessage, OrderLines, SaveTrackingLink } from './GuestCheckout';
 
@@ -79,8 +79,7 @@ export default function OrderTracking() {
     try {
       const result = await checkoutRequest<{ redirect: string }>('crear-pago', { action: 'resume', token });
       if (activeToken.current !== token) return;
-      rememberTrackingToken(token);
-      paymentRedirect(result.redirect);
+      paymentRedirect(result.redirect, token);
     } catch (error) { setNotice(actionMessage(error)); }
     finally { pending.current = false; setRetrying(false); }
   }

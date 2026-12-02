@@ -1,4 +1,5 @@
 import { loadProducts } from './catalog';
+import { paymentReturnPage, trackingPage } from './checkout-paths';
 
 export interface Settings { enabled: boolean; pickup: boolean; manual: boolean; simulatedProvider: boolean }
 export interface Line { sku: string; name: string; quantity: number; unit_cents: number }
@@ -56,7 +57,7 @@ export async function loadStoreProducts() {
 interface Capability { token: string; key: string; cart: string }
 const storageKey = 'electroshop-checkout';
 const validToken = /^[a-f0-9]{64}$/;
-export const trackingPath = (token: string) => '/pedido/#' + token;
+export const trackingPath = (token: string) => trackingPage + '#' + token;
 export function currentCapability(): Capability | undefined {
   try {
     const raw = sessionStorage.getItem(storageKey);
@@ -77,10 +78,19 @@ export function forgetCapability() {
   try { sessionStorage.removeItem(storageKey); } catch { /* Safe if storage was unavailable. */ }
 }
 const trackingKey = 'electroshop-tracking';
-export function rememberTrackingToken(token: string) {
+const paymentReturnKey = 'electroshop-payment-return';
+
+function readTrackingToken(key: string) {
   try {
-    sessionStorage.setItem(trackingKey, token);
-    return sessionStorage.getItem(trackingKey) === token;
+    const token = sessionStorage.getItem(key);
+    return token && validToken.test(token) ? token : undefined;
+  } catch { return undefined; }
+}
+
+function storeTrackingToken(key: string, token: string) {
+  try {
+    sessionStorage.setItem(key, token);
+    return sessionStorage.getItem(key) === token;
   } catch { return false; }
 }
 
@@ -92,22 +102,35 @@ export function trackingFragment() {
 export function trackingToken() {
   const { hash, pathname, search } = window.location;
   const fromLink = trackingFragment();
-  let previous: string | null = null;
-  try { previous = sessionStorage.getItem(trackingKey); } catch { /* Use the explicit link if storage is unavailable. */ }
-  const token = fromLink ?? (previous && validToken.test(previous) ? previous : currentCapability()?.token);
-  const stored = token ? rememberTrackingToken(token) : false;
-  // With blocked storage, keeping the fragment is the only way to preserve a pasted link across reloads.
-  if (search || (fromLink && stored)) history.replaceState(null, '', pathname + (fromLink && !stored ? hash : ''));
-  return token;
+  const isReturn = pathname === paymentReturnPage || pathname + '/' === paymentReturnPage;
+  if (fromLink) {
+    // Keep the fragment when storage is blocked so the explicit link survives a reload.
+    const stored = storeTrackingToken(trackingKey, fromLink);
+    if (stored || isReturn || search) history.replaceState({ electroshopTracking: 'manual' }, '', trackingPage + (stored ? '' : hash));
+    return fromLink;
+  }
+  const paymentReturn = readTrackingToken(paymentReturnKey);
+  // A fresh legacy callback can have no query. An explicit tracking view marks its history entry for reloads.
+  const legacyReturn = !!paymentReturn && history.state?.electroshopTracking !== 'manual';
+  if (isReturn || search || legacyReturn) {
+    if (!isReturn || search) history.replaceState(null, '', paymentReturnPage);
+    return paymentReturn;
+  }
+  return history.state?.electroshopTracking === 'manual' ? readTrackingToken(trackingKey) : undefined;
 }
 
-export function paymentRedirect(redirect: string) {
+export function paymentRedirect(redirect: string, token: string) {
   const url = new URL(redirect, window.location.origin);
   if (url.username || url.password || url.hash) throw new CheckoutError('unavailable', 400);
   if (url.origin !== window.location.origin && (url.protocol !== 'https:' || url.port
     || !['www.mercadopago.com.mx', 'www.mercadopago.com', 'sandbox.mercadopago.com.mx', 'sandbox.mercadopago.com'].includes(url.hostname))) {
     throw new CheckoutError('unavailable', 400);
   }
-  if (url.origin === window.location.origin && url.pathname !== '/pedido/') throw new CheckoutError('unavailable', 400);
+  if (url.origin === window.location.origin && url.pathname !== paymentReturnPage && url.pathname !== trackingPage) throw new CheckoutError('unavailable', 400);
+  if (!storeTrackingToken(paymentReturnKey, token)) {
+    // A browser that rejects this write may still have an older capability in the slot.
+    try { sessionStorage.removeItem(paymentReturnKey); } catch { /* The saved link is the recovery path. */ }
+    if (readTrackingToken(paymentReturnKey)) throw new CheckoutError('payment_review', 409);
+  }
   window.location.assign(url.href);
 }

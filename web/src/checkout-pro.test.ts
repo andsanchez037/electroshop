@@ -202,7 +202,7 @@ describe('Mercado Pago HTTP adapter with synthetic transport', () => {
     const preference = {
       id: option.id, external_reference: order.reference, collector_id: 22, expires: true, expiration_date_to: order.expires_at,
       items: [{ currency_id: 'MXN', unit_price: 3.25, quantity: 1 }],
-      back_urls: { success: site + '/pedido/', pending: site + '/pedido/', failure: site + '/pedido/' },
+      back_urls: { success: site + '/pedido/retorno/', pending: site + '/pedido/retorno/', failure: site + '/pedido/retorno/' },
       notification_url: site + '/.netlify/functions/webhook-mp?source_news=webhooks',
       sandbox_init_point: 'https://other.example.invalid/checkout/pay?pref_id=' + option.id,
     };
@@ -214,5 +214,23 @@ describe('Mercado Pago HTTP adapter with synthetic transport', () => {
       { id: 'ES-DELIVERY', title: 'Entrega manual', quantity: 1, unit_price: 0.75, currency_id: 'MXN' },
     ]);
     expect(payload.back_urls).toEqual(preference.back_urls);
+  });
+  it('recovers old preferences only when all return URLs match the trusted legacy route', async () => {
+    const legacy = site + '/pedido/';
+    const preference = {
+      id: option.id, external_reference: order.reference, collector_id: 22, expires: true,
+      expiration_date_to: order.expires_at, items: [{ currency_id: 'MXN', unit_price: 3.25, quantity: 1 }],
+      back_urls: { success: legacy, pending: legacy, failure: legacy },
+      notification_url: site + '/.netlify/functions/webhook-mp?source_news=webhooks',
+      sandbox_init_point: 'https://sandbox.mercadopago.com.mx/checkout/pay?pref_id=' + option.id,
+    };
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(respond({ total: 1, elements: [{ id: option.id }] }))
+      .mockResolvedValueOnce(respond(preference))
+      .mockResolvedValueOnce(respond({ total: 1, elements: [{ id: option.id }] }))
+      .mockResolvedValueOnce(respond({ ...preference, back_urls: { ...preference.back_urls, pending: site + '/pedido/retorno/' } }));
+    const provider = createMercadoPago({ ...config, origin: site }, providerEnv, fetcher);
+    await expect(provider.recover(order)).resolves.toEqual({ id: option.id, url: preference.sandbox_init_point });
+    await expect(provider.recover(order)).rejects.toThrow('provider_mismatch');
   });
 });

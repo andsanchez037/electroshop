@@ -65,7 +65,7 @@ const checkoutRuntime = {
     name: 'mock',
     async create(order) {
       assert.ok(!preferenceOrders.has(order.reference), 'Duplicate preference creation');
-      const record = { id: randomUUID(), url: site + '/pedido/?status=approved' };
+      const record = { id: randomUUID(), url: site + '/pedido/retorno/?status=approved' };
       preferenceOrders.set(order.reference, { ...record, order });
       return record;
     },
@@ -76,12 +76,12 @@ const checkoutRuntime = {
       const attempt = preferenceOrders.get(payment.reference);
       return { preference: attempt?.id ?? null, merchantReference: payment.reference, merchantOrder: id, currency: 'MXN', ...payment };
     },
-    redirect(url) { assert.equal(url, site + '/pedido/?status=approved'); return url; },
+    redirect(url) { assert.equal(url, site + '/pedido/retorno/?status=approved'); return url; },
   },
 };
 function requestJson(path, body, authorization) {
   return globalThis.fetch(site + '/.netlify/functions/' + path, {
-    method: 'POST', headers: { origin: site, 'content-type': 'application/json', ...(authorization && { authorization }) },
+    method: 'POST', headers: { origin: site, 'content-type': 'application/json', 'x-fixture-client': 'direct', ...(authorization && { authorization }) },
     body: JSON.stringify(body),
   });
 }
@@ -115,7 +115,9 @@ const server = createServer(async (incoming, res) => {
       for await (const chunk of incoming) chunks.push(chunk);
       const seed = { method: incoming.method, headers: incoming.headers,
         ...(incoming.method === 'POST' && { body: Buffer.concat(chunks) }) };
-      const result = await handler(new globalThis.Request(url, seed), { ip: '127.0.0.1' });
+      // Browser journeys and the separate failure fixtures represent distinct local clients.
+      const ip = incoming.headers['x-fixture-client'] === 'direct' ? '127.0.0.2' : '127.0.0.1';
+      const result = await handler(new globalThis.Request(url, seed), { ip });
       res.writeHead(result.status, Object.fromEntries(result.headers));
       res.end(Buffer.from(await result.arrayBuffer()));
       return;
@@ -129,7 +131,7 @@ const server = createServer(async (incoming, res) => {
 });
 const tag = randomUUID();
 let product = tag;
-let fixture, lastAdmin, lastOrder, lastPayment;
+let fixture, lastAdmin, lastOrder, lastPayment, firstTracking;
 const sku = 'QA-COMMERCE-' + tag.slice(0, 8).toUpperCase();
 let browser;
 let stage = 'fixtures';
@@ -172,18 +174,25 @@ try {
   for (const [width, theme] of [[360, 'light'], [360, 'dark'], [1440, 'light'], [1440, 'dark']]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const blockedStorage = width === 360 && theme === 'dark';
-    if (blockedStorage) await context.addInitScript(() => {
+    if (blockedStorage) await context.addInitScript((previousToken) => {
+      if (globalThis.location.protocol !== 'http:') return;
+      const storage = globalThis.sessionStorage;
+      const returnKey = 'electroshop-payment-return';
+      if (!storage.getItem('electroshop-fixture-seeded')) {
+        storage.setItem(returnKey, previousToken);
+        storage.setItem('electroshop-fixture-seeded', '1');
+      }
       for (const method of ['getItem','setItem']) {
         const original = globalThis.Storage.prototype[method];
         globalThis.Storage.prototype[method] = function(key, ...args) {
-          if (this === globalThis.sessionStorage && ['electroshop-checkout','electroshop-tracking'].includes(key)) {
-            throw new globalThis.DOMException('Synthetic blocked storage', 'SecurityError');
-          }
+          const blocked = ['electroshop-checkout','electroshop-tracking'].includes(key)
+            || (method === 'setItem' && key === returnKey);
+          if (this === storage && blocked) throw new globalThis.DOMException('Synthetic blocked storage', 'SecurityError');
           return original.call(this, key, ...args);
         };
       }
       Object.defineProperty(globalThis.navigator, 'clipboard', { value: undefined });
-    });
+    }, firstTracking.path.split('#')[1]);
     const errors = [];
     await context.addInitScript((preference) => globalThis.localStorage.setItem('electroshop-theme', preference), theme);
     await context.route('**/*', route => {
@@ -231,6 +240,8 @@ try {
     const savedPath = await page.getByRole('link', { name: 'Abrir enlace seguro de seguimiento' }).getAttribute('href');
     assert.ok(new RegExp('^/pedido/#[a-f0-9]{64}$').test(savedPath), 'Tracking link uses a private fragment');
     assert.equal(await page.locator('meta[name="referrer"]').getAttribute('content'), 'no-referrer');
+    const redirectOrder = [...preferenceOrders.values()].at(-1).order;
+    firstTracking ??= { path: savedPath, reference: redirectOrder.reference };
     if (blockedStorage) {
       await page.getByRole('button', { name: 'Copiar enlace', exact: true }).click();
       assert.ok(await page.getByLabel('Enlace del pedido').inputValue() === site + savedPath, 'Clipboard fallback makes the link copyable');
@@ -244,7 +255,40 @@ try {
       await page.reload();
     } else {
       await page.getByRole('heading', { name: 'Verificación de pago pendiente' }).waitFor();
+      if (width === 1440 && theme === 'dark') {
+        stage = 'two-order return selection';
+        assert.notEqual(firstTracking.reference, redirectOrder.reference);
+        await page.goto(site + savedPath);
+        await page.goto(site + firstTracking.path);
+        await page.getByText(firstTracking.reference, { exact: true }).waitFor();
+        await page.reload();
+        await page.getByText(firstTracking.reference, { exact: true }).waitFor();
+        // A fresh legacy entry without a query is also restored from A's payment context.
+        await page.goto(site + '/checkout');
+        await page.goto(site + '/pedido/');
+        await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
+        // A provider-return query can mention B. The only authority is the stored payment redirect for A.
+        const legacyReturn = site + '/pedido/?status=approved&external_reference=' + firstTracking.reference;
+        await page.goto(legacyReturn);
+        await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
+        assert.equal(await page.getByText(firstTracking.reference, { exact: true }).count(), 0);
+        assert.equal(new globalThis.URL(page.url()).pathname, '/pedido/retorno/');
+        await page.goto(site + '/pedido/retorno/');
+        await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
+        const separate = await context.newPage();
+        await separate.goto(site + firstTracking.path);
+        await separate.getByText(firstTracking.reference, { exact: true }).waitFor();
+        await separate.goto(legacyReturn);
+        await separate.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
+        await separate.goto(site + '/checkout');
+        await separate.goto(site + '/pedido/');
+        await separate.getByRole('heading', { name: 'Pedido no disponible' }).waitFor();
+        await separate.goto(site + firstTracking.path);
+        await separate.getByText(firstTracking.reference, { exact: true }).waitFor();
+        await separate.close();
+      }
       await page.reload();
+      await page.getByText(redirectOrder.reference, { exact: true }).waitFor();
       await Promise.all([
         page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
         page.getByRole('button', { name: 'Volver al pago' }).click(),
@@ -343,7 +387,11 @@ try {
     const declineId = String(Number(lastPayment) + 100);
     observations.set(declineId, { id: declineId, reference: declinedOrder.reference, cents: 12500, refund: 0, state: 'rejected', observed: new Date().toISOString() });
     assert.equal((await paymentNotification(declineId)()).status, 200);
-    const guestState = async (token) => (await (await requestJson('commercial-checkout', { action: 'get', token })).json());
+    const guestState = async (token) => {
+      const result = await requestJson('commercial-checkout', { action: 'get', token });
+      assert.equal(result.status, 200, 'Local failure fixture status lookup succeeds');
+      return result.json();
+    };
     assert.equal((await guestState(declined.token)).payment, 'rejected');
     assert.equal((await guestState(declined.token)).fulfillment, 'cancelled');
     const abandoned = draft();
@@ -376,7 +424,7 @@ try {
     globalThis.console.log('PASS: Local failure flows covered invalid checkout, insufficient stock, rejection, expiry, late and conflicting approvals, cancellation and revocation.');
     globalThis.console.log('PASS: Authorized admin created the verified product and stock, reviewed four orders and advanced them to ready for dispatch. Concurrent stock edits, private reads, role revocation, failed reconciliation and synthetic refund passed. Tracking recovery, exception reconciliation and axe passed.');
   }
-  globalThis.console.log('PASS: Four local browser flows across desktop/mobile and light/dark. Verified synthetic webhooks, stock allocations, cart timing, guest privacy and axe. Tracking link recovery and repeated payment resume verified.');
+  globalThis.console.log('PASS: Four local browser flows across desktop/mobile and light/dark. Verified synthetic webhooks, stock allocations, cart timing, guest privacy and axe. Two-order history, legacy and dedicated payment returns, independent tabs and repeated payment resume verified.');
 } catch (error) {
   globalThis.console.error('Commercial smoke failed at ' + stage + '.');
   throw error;
@@ -394,8 +442,8 @@ try {
     product + "'; delete from electroshop_private.commercial_audit where product_id='" + product +
     "'; delete from electroshop_private.inventory where product_id='" + product +
     "'; delete from public.products where id='" + product + "'; commit;");
-  const buckets = ['checkout','new-payment','availability','commercial-admin','stock'].map(scope =>
-    createHmac('sha256', cfg.rateSecret).update(scope + ':127.0.0.1').digest('hex'));
+  const buckets = ['127.0.0.1','127.0.0.2'].flatMap(ip => ['checkout','new-payment','availability','commercial-admin','stock'].map(scope =>
+    createHmac('sha256', cfg.rateSecret).update(scope + ':' + ip).digest('hex')));
   sql('delete from electroshop_private.commercial_rate where bucket in (' +
     buckets.map(bucket => "decode('" + bucket + "','hex')").join(',') + ');');
   fixture?.cleanup();

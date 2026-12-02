@@ -1,3 +1,4 @@
+import { paymentReturnPage, trackingPage } from '../../src/data/checkout-paths.ts';
 import {
   Failure, type Config, type Env, type Fetch, type Json, record, integer, string,
 } from './commerce.ts';
@@ -120,7 +121,7 @@ export function createMercadoPago(config: Config, credentials: ProviderConfig, f
     return { preference: order.preference_id, merchantReference: safeReference(order.external_reference), merchantOrder: orderId };
   }
 
-  const returnUrl = config.origin + '/pedido/';
+  const returnUrl = config.origin + paymentReturnPage;
   const redirect = (source: string, preferenceId?: string) => {
     let url: URL;
     try { url = new URL(source); } catch { throw new Failure(502, 'provider_mismatch'); }
@@ -135,15 +136,18 @@ export function createMercadoPago(config: Config, credentials: ProviderConfig, f
     return url.href;
   };
 
-  function validatePreference(value: Json, order: Order, expectedId?: string): Option {
+  function validatePreference(value: Json, order: Order, expectedId: string, allowLegacyReturn = false): Option {
     const id = string(value.id, preferencePattern);
     const items = value.items;
     const back = record(value.back_urls);
     const expires = iso(value.expiration_date_to);
+    const callbacks = [back.success, back.failure, back.pending];
+    const validCallbacks = callbacks.every(url => url === returnUrl)
+      || (allowLegacyReturn && callbacks.every(url => url === config.origin + trackingPage));
     if (value.external_reference !== order.reference || identifier(value.collector_id) !== credentials.merchant
-      || (expectedId && id !== expectedId) || !Array.isArray(items) || !items.length
+      || id !== expectedId || !Array.isArray(items) || !items.length
       || value.notification_url !== config.origin + '/.netlify/functions/webhook-mp?source_news=webhooks'
-      || back.success !== returnUrl || back.failure !== returnUrl || back.pending !== returnUrl
+      || !validCallbacks
       || value.expires !== true || new Date(expires).valueOf() !== new Date(order.expires_at).valueOf()) {
       throw new Failure(502, 'provider_mismatch');
     }
@@ -176,7 +180,7 @@ export function createMercadoPago(config: Config, credentials: ProviderConfig, f
       if (response.elements.length === 0) return;
       if (response.elements.length !== 1 || response.total !== 1) throw new Failure(409, 'payment_review');
       const id = string(record(response.elements[0]).id, preferencePattern);
-      return validatePreference(await api('/checkout/preferences/' + id), order, id);
+      return validatePreference(await api('/checkout/preferences/' + id), order, id, true);
     },
     async payment(id) {
       const result = await api('/v1/payments/' + string(id, paymentIdPattern));

@@ -14,6 +14,8 @@ CP-011 agrega a `/admin` resumen, inventario físico, pedidos, pagos y clientes.
 
 La corrección de revisión de CP-009 a CP-011 añade comprobación de la preferencia y orden comercial, incidencias conciliables, límites consistentes de dirección y un enlace de seguimiento antes de ir al proveedor. [Handoff de correcciones](docs/CP011_CORRECTIONS_HANDOFF.md)
 
+El seguimiento final de CP-011 protege el vínculo del pago antes del primer asiento y separa el retorno del proveedor de la consulta manual de pedidos. [Correcciones, pruebas y bloqueo externo](docs/CP011_FINAL_REVIEW_HANDOFF.md)
+
 ## Ejecutar en Windows / VS Code
 
 Requisitos: Node >=22.23.4 (verificado con 24.6.0), npm y Git. Abre la raíz del repositorio en VS Code:
