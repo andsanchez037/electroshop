@@ -34,6 +34,7 @@ const seed = readFileSync(new URL('../../supabase/seed.sql', import.meta.url), '
 const correction = '20261201145926_commercial_review_corrections.sql';
 const accepted = '20261202055758_checkout_exception_merchant_guard.sql';
 const shippingTests = new URL('../../supabase/tests/database/shipping_manual.test.sql', import.meta.url);
+const notificationTests = new URL('../../supabase/tests/database/notifications.test.sql', import.meta.url);
 assert.ok(files.includes(correction));
 const run = randomBytes(6).toString('hex');
 const product = randomUUID();
@@ -149,6 +150,9 @@ for (const mode of ['fresh', 'upgrade']) {
     const shippingTap = sql(db, readFileSync(shippingTests, 'utf8'), 'Shipping pgTAP (' + mode + ')');
     assert.ok(completeTap(shippingTap, 53), shippingTap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
     globalThis.console.log('PASS: shipping pgTAP 53/53 (' + mode + ').');
+    const notificationTap = sql(db, readFileSync(notificationTests, 'utf8'), 'Notifications pgTAP (' + mode + ')');
+    assert.ok(completeTap(notificationTap, 29), notificationTap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
+    globalThis.console.log('PASS: notifications pgTAP 29/29 (' + mode + ').');
   } finally {
     sql('postgres', 'drop database ' + db + ' with (force);', 'Remove isolated test database');
   }

@@ -304,3 +304,9 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Entrega manual, recolección, paquetería, guía privada y conciliación. Dos migraciones aditivas y nuevas operaciones en checkout, pedido y administración. [Entrega](CP012_HANDOFF.md) · [Configuración](CP012_SHIPPING_SETUP.md)
 - Pasaron check, lint, 166 Vitest, seed, build, 277 pgTAP de base y 53 de envíos en ambas instalaciones, concurrencia de pago e inventario, Edge y axe. Cero hallazgos del asesor de seguridad local con nivel warn o superior.
 - Routing y proveedor alojados siguen BLOCKED_EXTERNAL. El checkout DEMO está deshabilitado para cobros por defecto. Auditoría npm contra el registro BLOCKED_DEPENDENCY.
+
+### 2026-12-02 — CP-013 / PASS_LOCAL
+
+- Correo transaccional, WhatsApp con consentimiento, cola privada, leases y conciliación de entrega. [Handoff](CP013_HANDOFF.md) · [Configuración](CP013_NOTIFICATION_SETUP.md)
+- Pasaron check, lint, 171 Vitest, seed, build, 53 pgTAP de envíos y 29 de notificaciones en ambas instalaciones, Edge y axe. Las dos auditorías npm en línea reportaron cero vulnerabilidades.
+- Resend y Meta externos permanecen BLOCKED_EXTERNAL. Las pruebas usaron transporte simulado y servicios de loopback.

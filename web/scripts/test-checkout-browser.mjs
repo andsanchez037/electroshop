@@ -16,14 +16,16 @@ import { createCommercialAdminHandler } from '../netlify/lib/commercial-admin.ts
 import { configFrom, createCheckoutHandler, createStockHandler, createExpiryHandler } from '../netlify/lib/commerce.ts';
 import { createPaymentHandler, createWebhookHandler } from '../netlify/lib/checkout-pro.ts';
 import { shippingRuntime } from '../netlify/lib/shipping.ts';
+import { createNotificationWorker, notificationsRuntime } from '../netlify/lib/notifications.ts';
 
 const root = fileURLToPath(new globalThis.URL('../', import.meta.url));
 const repo = resolve(root, '..');
 const flags = new Set(process.argv.slice(2));
 const shipping = flags.has('--shipping');
+const notifications = flags.has('--notifications');
 const full = flags.has('--admin');
 const screenshots = !flags.has('--no-screenshots');
-assert.ok([...flags].every(flag => ['--admin','--shipping','--no-screenshots'].includes(flag)) && (!shipping || full));
+assert.ok([...flags].every(flag => ['--admin','--shipping','--notifications','--no-screenshots'].includes(flag)) && (!shipping || full) && (!notifications || shipping));
 const project = shipping ? 'electroshop-cp012-qa' : 'electroshop-local';
 const workdir = shipping ? resolve(root, 'node_modules/.cache', project) : repo;
 const container = 'supabase_db_' + project;
@@ -107,6 +109,13 @@ function paymentNotification(id) {
 }
 
 const checkout = createCheckoutHandler(cfg, globalThis.fetch, true, logistics);
+const workerToken = randomBytes(32).toString('hex');
+const notificationWorker = notifications ? createNotificationWorker(notificationsRuntime({
+  COMMERCIAL_CHECKOUT_MODE: 'local', APP_BASE_URL: site, COMMERCE_SUPABASE_URL: keys.API_URL,
+  COMMERCE_SUPABASE_PUBLISHABLE_KEY: keys.PUBLISHABLE_KEY, COMMERCE_SUPABASE_SERVER_KEY: keys.SECRET_KEY || keys.SERVICE_ROLE_KEY,
+  COMMERCE_RATE_SECRET: cfg.rateSecret, COMMERCE_TAX_MODE: 'included', COMMERCE_PICKUP_ENABLED: 'true',
+  NOTIFICATIONS_ENABLED: 'true', NOTIFICATIONS_ENVIRONMENT: 'local', EMAIL_PROVIDER: 'mock', NOTIFICATION_WORKER_SECRET: workerToken,
+})) : undefined;
 const pay = createPaymentHandler(checkoutRuntime);
 const webhook = createWebhookHandler(checkoutRuntime);
 const administer = createCommercialAdminHandler(cfg, checkoutRuntime);
@@ -119,7 +128,8 @@ const server = createServer(async (incoming, res) => {
     const url = new globalThis.URL(incoming.url, site);
     const handler = url.pathname === '/commerce-settings.json' || url.pathname.endsWith('/commercial-checkout') ? checkout
       : url.pathname.endsWith('/crear-pago') ? pay : url.pathname.endsWith('/webhook-mp') ? webhook : url.pathname.endsWith('/commercial-admin') ? administer
-        : url.pathname.endsWith('/commercial-stock') ? stock : url.pathname.endsWith('/commercial-expire') ? expire : undefined;
+        : url.pathname.endsWith('/commercial-stock') ? stock : url.pathname.endsWith('/commercial-expire') ? expire
+          : url.pathname.endsWith('/notification-worker') ? notificationWorker : undefined;
     if (handler) {
       const chunks = [];
       for await (const chunk of incoming) chunks.push(chunk);
@@ -174,7 +184,7 @@ try {
       headers: { origin: site, 'content-type': 'application/json' }, body: '{"action":"orders"}' });
     assert.equal(denied.status, 401);
   }
-  const dest = resolve(repo, shipping ? 'docs/evidencia/CP-012' : full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
+  const dest = resolve(repo, notifications ? 'docs/evidencia/CP-013' : shipping ? 'docs/evidencia/CP-012' : full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
   if (screenshots) mkdirSync(dest, { recursive: true });
   const evidence = async (page, pageName, width, theme) => {
     assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), pageName);
@@ -448,6 +458,25 @@ try {
         await guest.getByRole('button', { name: 'Actualizar estado' }).click();
         await guest.getByText(theme === 'light' && !carrierCheckout ? 'Recogido' : 'Entregado', { exact: true }).first().waitFor();
         await evidence(guest, 'envio-seguimiento', width, theme);
+        if (notifications && carrierCheckout) {
+          stage = 'transactional notification worker and admin history';
+          const processNotification = () => requestJson('notification-worker', {}, 'Bearer ' + workerToken);
+          assert.equal((await requestJson('notification-worker', {}, 'Bearer invalid')).status, 401);
+          const parallel = await Promise.all(Array.from({ length: 8 }, processNotification));
+          assert.ok(parallel.every(response => response.ok));
+          const processed = await Promise.all(parallel.map(response => response.json()));
+          assert.equal(processed.reduce((sum, result) => sum + result.processed, 0), 6);
+          await admin.getByRole('navigation', { name: 'Navegación administrativa' }).getByRole('button', { name: 'Notificaciones', exact: true }).click();
+          await admin.getByLabel('Referencia del pedido').fill(last.reference);
+          await admin.getByRole('button', { name: 'Aplicar filtros' }).click();
+          const history = admin.getByRole('table', { name: 'Historial de notificaciones' });
+          await history.getByRole('button', { name: /Ver Entrega registrada/ }).click();
+          await admin.getByRole('table', { name: 'Intentos de notificación' }).getByText('Procesamiento iniciado').waitFor();
+          assert.equal(await history.getByText('Aceptada por el proveedor').count(), 6);
+          assert.equal(await admin.getByText('buyer@example.invalid', { exact: true }).count(), 0);
+          await evidence(admin, 'notificaciones-admin', width, theme);
+          globalThis.console.log('PASS: Concurrent notification workers delivered each synthetic order event once to the mock and the admin read redacted history.');
+        }
       }
       lastAdmin = admin;
       lastOrder = last;
@@ -534,7 +563,10 @@ try {
   const orderKeys = "select order_id as id from electroshop_private.order_items where product_id in ('" + product + "','" + otherProduct + "')";
   const orderIds = sql('select id from (' + orderKeys + ') matched;').split(/\r?\n/).filter(Boolean);
   sql('begin; delete from electroshop_private.payment_events where provider=\'mock\' and provider_id in (select provider_id from electroshop_private.payments where order_id in (' + orderKeys + ') union select provider_id from electroshop_private.payment_exceptions where order_id in (' + orderKeys + '));' +
-    [...(shipping ? ['shipping_attempts','shipments','shipping_orders'] : []),'payment_exceptions','payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
+    (notifications ? 'delete from electroshop_private.notification_attempts where notification_id in (select id from electroshop_private.notification_outbox where order_id in (' + orderKeys + '));' +
+      'delete from electroshop_private.notification_projection_retry where audit_id in (select id from electroshop_private.commercial_audit where order_id in (' + orderKeys + '));' : '') +
+    [...(notifications ? ['notification_consent','notification_outbox','notification_payment_state'] : []),
+      ...(shipping ? ['shipping_attempts','shipments','shipping_orders'] : []),'payment_exceptions','payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
       .map((table) => 'delete from electroshop_private.' + table + ' where order_id in (' + orderKeys + ');').join('') +
     'delete from electroshop_private.orders where id::text in (' +
     orderIds.map((id) => "'" + id + "'").concat("''").join(',') + "); delete from electroshop_private.inventory_movements where product_id='" +

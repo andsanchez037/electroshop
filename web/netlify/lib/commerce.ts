@@ -219,7 +219,7 @@ export async function actor(request: Request, config: Config, fetcher: Fetch): P
   return id;
 }
 
-export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch = fetch, enabled = true, shipping?: ShippingRuntime) {
+export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch = fetch, enabled = true, shipping?: ShippingRuntime, whatsapp = false) {
   return (request: Request, context: Context = {}) => handle(async () => {
     if (!config) {
       if (request.method === 'GET') return jsonResponse({ enabled: false });
@@ -228,6 +228,7 @@ export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch
     if (request.method === 'GET') return jsonResponse({
       enabled, simulatedProvider: config.mode !== 'live', pickup: config.pricing.pickup, manual: config.pricing.delivery_cents !== undefined,
       ...(shipping ? { carrier: true } : {}),
+      ...(whatsapp ? { whatsapp: true } : {}),
     });
     post(request, config);
 

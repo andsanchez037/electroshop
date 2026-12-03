@@ -123,6 +123,7 @@ function GuestCheckout({ settings }: { settings: Settings }) {
       const result = await checkoutRequest<{ reference: string }>('crear-pago', {
         action: 'start', token: capability.token, key: capability.key, items, method, total: totalCents, ...details,
         ...(selectedRate ? { shippingGrant: selectedRate.grant } : {}),
+        ...(settings.whatsapp && method !== 'pickup' && fields.get('whatsapp_consent') ? { whatsappConsent: true } : {}),
       });
       setPayment({ reference: result.reference, token: capability.token });
       requestAnimationFrame(() => paymentTitle.current?.focus());
@@ -184,6 +185,7 @@ function GuestCheckout({ settings }: { settings: Settings }) {
             </div>)}
           </div>
         </fieldset>}
+        {settings.whatsapp && method !== 'pickup' && <label><input type="checkbox" name="whatsapp_consent" /> Acepto recibir por WhatsApp actualizaciones de este pedido en el número indicado.</label>}
         {current?.choices && (current.choices.length ? <fieldset className="delivery-methods"><legend>Servicios disponibles</legend>
           {current.choices.map(choice => <label key={choice.id}><input type="radio" name="carrier-service" checked={rateId === choice.id}
             onChange={() => setRateId(choice.id)} /> {choice.name} · {choice.service} · {formatCents(choice.cents)}

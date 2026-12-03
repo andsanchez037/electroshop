@@ -4,6 +4,7 @@ import {
 } from './commerce.ts';
 import { createMercadoPago, paymentIdPattern, providerConfig, type Observation, type Option, type Order, type PaymentProvider } from './mercado-pago.ts';
 import { selectedShipping, shippingRuntime, type ShippingRuntime } from './shipping.ts';
+import { notificationsRuntime } from './notifications.ts';
 
 export interface PaymentRuntime {
   config: Config;
@@ -11,6 +12,7 @@ export interface PaymentRuntime {
   webhookSecret: string;
   enabled: boolean;
   shipping?: ShippingRuntime;
+  whatsapp?: boolean;
 }
 
 export function paymentRuntime(env: Env): PaymentRuntime | undefined {
@@ -21,6 +23,7 @@ export function paymentRuntime(env: Env): PaymentRuntime | undefined {
     config, webhookSecret: settings.secret, provider: createMercadoPago(config, settings),
     enabled: env.COMMERCIAL_CHECKOUT_ENABLED === 'true',
     shipping: shippingRuntime(env, config.mode),
+    whatsapp: Boolean(notificationsRuntime(env)?.whatsapp),
   };
 }
 
@@ -44,11 +47,15 @@ export function createPaymentHandler(runtime: PaymentRuntime | undefined, fetche
     }, fetcher).then(asAttempt);
 
     let attempt: Attempt;
-    if (input.action === 'start' && input.method === 'carrier') {
-      const { quote, request } = await selectedShipping(config, runtime.shipping, input);
-      attempt = asAttempt(await rpc(config, 'checkout_shipping_claim', {
+    const consent = input.action === 'start' && input.whatsappConsent === true;
+    if (consent && (!runtime.whatsapp || input.method === 'pickup')) throw new Failure(400, 'invalid_input');
+    if (input.action === 'start' && (input.method === 'carrier' || consent)) {
+      const selected = input.method === 'carrier' ? await selectedShipping(config, runtime.shipping, input) : undefined;
+      const request = selected?.request ?? checkoutInput(input, true);
+      if (consent && 'phone' in request && typeof request.phone === 'string' && /^\d{10}$/.test(request.phone)) request.phone = '+52' + request.phone;
+      attempt = asAttempt(await rpc(config, consent ? 'checkout_notification_attempt' : 'checkout_shipping_claim', {
         p_token: string(input.token, tokenPattern), p_key: string(input.key, uuid), p_request: request, p_config: config.pricing,
-        p_total: integer(input.total, 1, Number.MAX_SAFE_INTEGER), p_payment_provider: provider.name, p_environment: config.mode, p_quote: quote,
+        p_total: integer(input.total, 1, Number.MAX_SAFE_INTEGER), p_payment_provider: provider.name, p_environment: config.mode, p_quote: selected?.quote ?? null,
       }, fetcher));
     } else {
       attempt = await claim('claim', undefined, input.action === 'start');

@@ -1,7 +1,7 @@
 import { loadProducts } from './catalog';
 import { orderReferencePattern, paymentReturnPage, preferenceIdPattern, trackingPage } from './checkout-paths';
 
-export interface Settings { enabled: boolean; pickup: boolean; manual: boolean; simulatedProvider: boolean; carrier?: boolean }
+export interface Settings { enabled: boolean; pickup: boolean; manual: boolean; simulatedProvider: boolean; carrier?: boolean; whatsapp?: boolean }
 export interface Line { sku: string; name: string; quantity: number; unit_cents: number }
 export interface DeliveryChoice { id: string; name: string; service: string; days: number | null; cents: number; grant: string }
 export interface Quote { currency: 'MXN'; subtotal_cents: number; total_cents: number; delivery_cents: number; items: Line[]; choices?: DeliveryChoice[] }
@@ -45,7 +45,8 @@ export function checkoutSettings() {
         if (!response.ok) return disabled;
         const data = await response.json() as Partial<Settings>;
         if (data.enabled !== true) return disabled;
-        return { enabled: true, pickup: data.pickup === true, manual: data.manual === true, simulatedProvider: data.simulatedProvider === true, carrier: data.carrier === true };
+        return { enabled: true, pickup: data.pickup === true, manual: data.manual === true, simulatedProvider: data.simulatedProvider === true,
+          carrier: data.carrier === true, whatsapp: data.whatsapp === true };
       }).catch(() => disabled);
   }
   return probe;

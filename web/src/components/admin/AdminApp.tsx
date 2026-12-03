@@ -3,11 +3,13 @@ import { AdminAccessError, AdminOperationError, createAdminGateway, type AdminGa
 import { type AdminCategory, type AdminProduct, type ProductDraft } from '../../data/admin-product';
 import { formatPrice, normalize } from '../../data/catalog';
 import CommercialWorkspace, { type Module } from './CommercialWorkspace';
+import NotificationWorkspace from './NotificationWorkspace';
 import ProductForm from './ProductForm';
 import ProductMediaEditor from './ProductMediaEditor';
 
-const modules: readonly [Module | 'products', string][] = [
-  ['overview', 'Resumen'], ['products', 'Productos'], ['inventory', 'Inventario'], ['orders', 'Pedidos'], ['shipments', 'Envíos'], ['payments', 'Pagos'], ['customers', 'Clientes'],
+const modules: readonly [Module | 'products' | 'notifications', string][] = [
+  ['overview', 'Resumen'], ['products', 'Productos'], ['inventory', 'Inventario'], ['orders', 'Pedidos'], ['shipments', 'Envíos'], ['payments', 'Pagos'],
+  ['notifications', 'Notificaciones'], ['customers', 'Clientes'],
 ];
 type Access = 'checking' | 'login' | 'denied' | 'admin' | 'error';
 const message = (error: unknown) => error instanceof AdminOperationError || error instanceof AdminAccessError ? error.message : 'No se pudo completar la operación. Comprueba tu conexión e inténtalo de nuevo.';
@@ -16,7 +18,7 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
   const [gateway, setGateway] = useState<AdminGateway | null>(supplied ?? null);
   const [session, setSession] = useState<AdminSession | null>();
   const [access, setAccess] = useState<Access>('checking');
-  const [module, setModule] = useState<Module | 'products'>('products');
+  const [module, setModule] = useState<Module | 'products' | 'notifications'>('products');
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -156,7 +158,9 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
     </section>}
     {access === 'denied' && <section className="admin-panel"><h2>Acceso no autorizado</h2><p>Una cuenta autenticada no concede permisos de administración. Solicita al operador que revise tu acceso.</p><button className="button secondary" onClick={retry}>Verificar acceso</button></section>}
     {access === 'error' && <section className="admin-panel"><h2>No pudimos verificar la administración</h2><p>El listado permanece cerrado hasta comprobar sesión y permisos.</p><button className="button secondary" onClick={retry}>Reintentar acceso</button></section>}
-    {access === 'admin' && module !== 'products' && gateway?.manageCommerce &&
+    {access === 'admin' && module === 'notifications' && gateway?.manageCommerce &&
+      <NotificationWorkspace request={gateway.manageCommerce} deny={denyCommerce} />}
+    {access === 'admin' && module !== 'products' && module !== 'notifications' && gateway?.manageCommerce &&
       <CommercialWorkspace key={module} module={module} request={gateway.manageCommerce} deny={denyCommerce} />}
     {access === 'admin' && module === 'products' && <>
       <h2 id="admin-catalog">Productos del catálogo</h2>

@@ -54,6 +54,17 @@ export function createCommercialAdminHandler(config: Config | undefined, payment
     const shippingAction = action === 'shipments' || action.startsWith('shipping_') || action.startsWith('carrier_');
     await rate(config, context, shippingAction ? 'shipping-admin' : 'commercial-admin', shippingAction ? 60 : 90, fetcher);
     const id = await actor(request, config, fetcher);
+    if (action.startsWith('notification_')) {
+      const task = action.slice('notification_'.length);
+      const params = task === 'list' ? {
+        reference: input.reference ? string(input.reference, referencePattern) : null,
+        status: input.status ? string(input.status, /^(queued|processing|accepted|delivered|bounced|failed|ambiguous)$/) : null,
+        channel: input.channel ? string(input.channel, /^(email|whatsapp)$/) : null,
+        offset: input.offset == null ? 0 : integer(input.offset, 0, 20000),
+      } : { id: string(input.id, uuid) };
+      if (!['list', 'history', 'retry'].includes(task)) throw new Failure(400, 'invalid_input');
+      return jsonResponse({ result: await rpc(config, 'notification_admin', { p_actor: id, p_action: task, p_params: params }, fetcher) });
+    }
     if (action === 'shipments') return jsonResponse({ result: await rpc(config, 'commercial_shipping_list', {
       p_actor: id, p_filter: field(input.filter, 80, true) ?? null, p_state: input.shipment_state ? string(input.shipment_state, code) : null,
       p_offset: input.offset == null ? 0 : integer(input.offset, 0, 20000),
