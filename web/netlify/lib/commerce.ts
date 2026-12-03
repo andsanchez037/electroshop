@@ -1,4 +1,5 @@
 import { addressLength, addressLimits } from '../../src/data/checkout-address.ts';
+import { quoteShipping, type ShippingRuntime } from './shipping.ts';
 
 export type Env = Record<string, string | undefined>;
 export interface Context { ip?: string }
@@ -218,7 +219,7 @@ export async function actor(request: Request, config: Config, fetcher: Fetch): P
   return id;
 }
 
-export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch = fetch, enabled = true) {
+export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch = fetch, enabled = true, shipping?: ShippingRuntime) {
   return (request: Request, context: Context = {}) => handle(async () => {
     if (!config) {
       if (request.method === 'GET') return jsonResponse({ enabled: false });
@@ -226,6 +227,7 @@ export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch
     }
     if (request.method === 'GET') return jsonResponse({
       enabled, simulatedProvider: config.mode !== 'live', pickup: config.pricing.pickup, manual: config.pricing.delivery_cents !== undefined,
+      ...(shipping ? { carrier: true } : {}),
     });
     post(request, config);
 
@@ -242,6 +244,10 @@ export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch
       throw new Failure(400, 'invalid_input');
     }
     if (input.action === 'quote' && !enabled) throw new Failure(503, 'commercial_disabled');
+    if (input.action === 'quote' && input.method === 'carrier') {
+      await rate(config, context, 'shipping-quotes', 6, fetcher);
+      return jsonResponse(await quoteShipping(config, shipping, input, fetcher));
+    }
     const result = await rpc(config, 'commercial_guest', {
       p_action: input.action,
       p_token: input.action === 'quote' ? null : string(input.token, tokenPattern),

@@ -1,13 +1,26 @@
 import {
-  actor, body, Failure, field, handle, integer, jsonResponse, post, rate, rpc, string, uuid,
+  actor, body, Failure, field, handle, integer, jsonResponse, post, rate, record, rpc, string, uuid,
   type Config, type Context, type Fetch, type Json,
 } from './commerce.ts';
 import { normalizedObservation, type PaymentRuntime } from './checkout-pro.ts';
 import { paymentIdPattern, referencePattern } from './mercado-pago.ts';
+import { adminShippingRates, adminShippingSelection, evidencePayload, type ShippingClaim, type ShippingRuntime } from './shipping.ts';
 
 const reads = new Set(['overview', 'orders', 'detail', 'inventory', 'movements', 'payments', 'customers']);
 const writes = new Set(['prepare', 'ready_dispatch', 'cancel', 'flag_review', 'note', 'refund_request', 'reconcile']);
 const code = /^[a-z_]{3,30}$/;
+const shippingActions = new Set(['read', 'register', 'dispatch', 'in_transit', 'out_for_delivery', 'deliver', 'exception', 'return', 'pickup']);
+
+function shippingInput(action: string, input: Json): Json {
+  if (action !== 'register') return {};
+  const carrier = field(input.carrier, 80, true);
+  const tracking = input.tracking == null || input.tracking === '' ? undefined : string(input.tracking, /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/);
+  if (Boolean(carrier) !== Boolean(tracking)) throw new Failure(400, 'invalid_input');
+  const dimensions = ['weight_g', 'length_cm', 'width_cm', 'height_cm'];
+  if (dimensions.every(key => input[key] == null)) return { carrier, tracking_number: tracking };
+  return { carrier, tracking_number: tracking, weight_g: integer(input.weight_g, 1, 100000),
+    length_cm: integer(input.length_cm, 1, 300), width_cm: integer(input.width_cm, 1, 300), height_cm: integer(input.height_cm, 1, 300) };
+}
 
 function date(value: unknown) {
   const text = string(value, /^\d{4}-\d{2}-\d{2}$/);
@@ -32,14 +45,28 @@ function readParams(action: string, input: Json): Json {
   return params;
 }
 
-export function createCommercialAdminHandler(config: Config | undefined, payment: PaymentRuntime | undefined, fetcher: Fetch = fetch) {
+export function createCommercialAdminHandler(config: Config | undefined, payment: PaymentRuntime | undefined, fetcher: Fetch = fetch, shipping = payment?.shipping) {
   return (request: Request, context: Context = {}) => handle(async () => {
     if (!config) throw new Failure(503, 'commercial_admin_not_configured');
     post(request, config);
-    await rate(config, context, 'commercial-admin', 90, fetcher);
-    const id = await actor(request, config, fetcher);
     const input = await body(request, 8000);
     const action = string(input.action, code);
+    const shippingAction = action === 'shipments' || action.startsWith('shipping_') || action.startsWith('carrier_');
+    await rate(config, context, shippingAction ? 'shipping-admin' : 'commercial-admin', shippingAction ? 60 : 90, fetcher);
+    const id = await actor(request, config, fetcher);
+    if (action === 'shipments') return jsonResponse({ result: await rpc(config, 'commercial_shipping_list', {
+      p_actor: id, p_filter: field(input.filter, 80, true) ?? null, p_state: input.shipment_state ? string(input.shipment_state, code) : null,
+      p_offset: input.offset == null ? 0 : integer(input.offset, 0, 20000),
+    }, fetcher) });
+    if (action.startsWith('carrier_')) return jsonResponse({ result: await carrierOperation(config, shipping, id, action, input, fetcher) });
+    if (action.startsWith('shipping_')) {
+      const operation = action.slice('shipping_'.length);
+      if (!shippingActions.has(operation)) throw new Failure(400, 'invalid_input');
+      return jsonResponse({ result: await rpc(config, 'commercial_shipping_manual', {
+        p_actor: id, p_reference: string(input.reference, referencePattern), p_action: operation,
+        p_operation: operation === 'read' ? null : string(input.operation, uuid), p_data: shippingInput(operation, input),
+      }, fetcher) });
+    }
     if (action === 'exceptions') return jsonResponse({
       result: await rpc(config, 'commercial_payment_exceptions', {
         p_actor: id, p_reference: input.reference == null ? null : string(input.reference, referencePattern),
@@ -77,4 +104,56 @@ export function createCommercialAdminHandler(config: Config | undefined, payment
       throw new Failure(503, 'provider_unavailable');
     }
   });
+}
+
+async function carrierOperation(config: Config, runtime: ShippingRuntime | undefined, admin: string, action: string, input: Json, fetcher: Fetch) {
+  const reference = string(input.reference, referencePattern);
+  const operation = input.operation == null ? null : string(input.operation, uuid);
+  const request = (operationAction: string, data: Json = {}, operationKey = operation) => rpc(config, 'commercial_shipping_provider', {
+    p_actor: admin, p_reference: reference, p_action: operationAction, p_operation: operationKey, p_data: data,
+  }, fetcher);
+  const details = await request('details');
+  if (action === 'carrier_details') return { ...(details ? record(details) : {}), available: Boolean(runtime), selected: Boolean(details) };
+  if (runtime && action === 'carrier_quote') {
+    const order = record(await request('quote_context'));
+    return adminShippingRates(config, runtime, reference, admin, record(order.address), input);
+  }
+  if (runtime && action === 'carrier_select') {
+    return request('select_rate', await adminShippingSelection(config, runtime, reference, admin, input.shippingGrant));
+  }
+  if (!runtime || !details || record(details).provider !== runtime.provider.name || record(details).environment !== config.mode) {
+    throw new Failure(503, 'shipping_provider_unavailable');
+  }
+  const { provider } = runtime;
+  if (action === 'carrier_create') {
+    const claim = record(await request('claim')) as unknown as ShippingClaim;
+    if (!claim.send) throw new Failure(409, 'shipping_review');
+    try {
+      const evidence = await provider.create(claim.rate, claim.profile, claim.contact, claim.address);
+      return await request('complete', evidencePayload(evidence));
+    } catch {
+      await request('failed').catch(() => undefined);
+      throw new Failure(503, 'shipping_review');
+    }
+  }
+  if (action === 'carrier_reconcile') {
+    const lookup = record(await request('lookup'));
+    const providerId = string(lookup.provider_id ?? input.provider_id, uuid);
+    const evidence = await provider.lookup(providerId);
+    if (evidence.id !== providerId || evidence.rate !== lookup.rate_id) throw new Failure(409, 'provider_mismatch');
+    return request('complete', evidencePayload(evidence), null);
+  }
+  if (action !== 'carrier_refresh' && action !== 'carrier_label') throw new Failure(400, 'invalid_input');
+  const data = record(await request(action === 'carrier_label' ? 'label' : 'lookup'));
+  if (data.status !== 'recorded') throw new Failure(409, 'shipping_review');
+  const providerId = string(data.provider_id, uuid);
+  const evidence = await provider.lookup(providerId);
+  if (evidence.id !== providerId) throw new Failure(409, 'provider_mismatch');
+  if (action === 'carrier_refresh') return request('refresh', evidencePayload(evidence));
+  const bytes = await provider.label(evidence);
+  const current = record(await request('label'));
+  if (current.provider_id !== providerId || (current.tracking && current.tracking !== evidence.tracking)) throw new Failure(409, 'provider_mismatch');
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return { pdf: btoa(binary) };
 }

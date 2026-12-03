@@ -36,6 +36,8 @@ export function actionMessage(error: unknown) {
     case 'payment_review': return 'Estamos verificando el acceso al pago. Conserva el enlace de seguimiento y vuelve a consultarlo antes de intentar otro pedido.';
     case 'request_conflict': return 'Ya hay una solicitud con otros datos. Consulta el pedido existente antes de continuar.';
     case 'commercial_disabled': return 'El checkout comercial está deshabilitado. El carrito se conserva.';
+    case 'package_unavailable': return 'La paquetería requiere medidas verificadas para este pedido. Elige otra opción de entrega.';
+    case 'shipping_provider_unavailable': return 'La consulta de la paquetería no está disponible. Prueba de nuevo o elige otra opción de entrega.';
     default: return 'No pudimos completar la consulta. Tu carrito se conserva. Intenta de nuevo.';
   }
 }
@@ -66,6 +68,7 @@ export function SaveTrackingLink({ token }: { token: string }) {
 function GuestCheckout({ settings }: { settings: Settings }) {
   const [method, setMethod] = useState(settings.pickup ? 'pickup' : 'manual');
   const [review, setReview] = useState<{ signature: string; quote: Quote; method: string }>();
+  const [rateId, setRateId] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(currentCapability);
@@ -76,6 +79,9 @@ function GuestCheckout({ settings }: { settings: Settings }) {
   const { lines, ready } = useCart();
   const signature = cartSignature(lines);
   const current = review?.signature === signature && review.method === method ? review.quote : undefined;
+  const selectedRate = current?.choices?.find(choice => choice.id === rateId);
+  const deliveryCents = selectedRate?.cents ?? current?.delivery_cents;
+  const totalCents = selectedRate && current ? current.subtotal_cents + selectedRate.cents : current?.total_cents;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,10 +94,17 @@ function GuestCheckout({ settings }: { settings: Settings }) {
       cart.sync();
       const items = cart.getSnapshot().lines;
       const selection = cartSignature(items);
+      const address = Object.fromEntries(addressFields.map(({ name }) => [name, fields.get(name)]));
+      const details = { name: fields.get('name'), email: fields.get('email'), ...(method !== 'pickup' ? { phone: fields.get('phone'), address } : {}) };
       if (!current || selection !== signature) {
-        const quote = await checkoutRequest<Quote>('commercial-checkout', { action: 'quote', items, method });
+        const quote = await checkoutRequest<Quote>('commercial-checkout', { action: 'quote', items, method, ...(method === 'carrier' ? details : {}) });
+        setRateId('');
         setReview({ quote, signature: selection, method });
         requestAnimationFrame(() => reviewTitle.current?.focus());
+        return;
+      }
+      if (method === 'carrier' && !selectedRate) {
+        setNotice('Selecciona un servicio de paquetería para continuar.');
         return;
       }
       if (draft && draft.cart !== selection) {
@@ -107,11 +120,9 @@ function GuestCheckout({ settings }: { settings: Settings }) {
       }
       const capability = draft?.cart === selection ? draft : newCapability(selection);
       setDraft(capability);
-      const address = Object.fromEntries(addressFields.map(({ name }) => [name, fields.get(name)]));
       const result = await checkoutRequest<{ reference: string }>('crear-pago', {
-        action: 'start', token: capability.token, key: capability.key, items, method, total: current.total_cents,
-        name: fields.get('name'), email: fields.get('email'),
-        ...(method === 'manual' ? { phone: fields.get('phone'), address } : {}),
+        action: 'start', token: capability.token, key: capability.key, items, method, total: totalCents, ...details,
+        ...(selectedRate ? { shippingGrant: selectedRate.grant } : {}),
       });
       setPayment({ reference: result.reference, token: capability.token });
       requestAnimationFrame(() => paymentTitle.current?.focus());
@@ -157,8 +168,9 @@ function GuestCheckout({ settings }: { settings: Settings }) {
         <fieldset className="delivery-methods"><legend>Entrega</legend>
           {settings.pickup && <label><input type="radio" name="method" value="pickup" checked={method === 'pickup'} onChange={() => setMethod('pickup')} /> Recolección local</label>}
           {settings.manual && <label><input type="radio" name="method" value="manual" checked={method === 'manual'} onChange={() => setMethod('manual')} /> Entrega manual</label>}
+          {settings.carrier && <label><input type="radio" name="method" value="carrier" checked={method === 'carrier'} onChange={() => setMethod('carrier')} /> Paquetería</label>}
         </fieldset>
-        {method === 'manual' && <fieldset className="guest-address"><legend>Dirección de entrega</legend>
+        {method !== 'pickup' && <fieldset className="guest-address" onChange={() => { if (method === 'carrier') setReview(undefined); }}><legend>Dirección de entrega</legend>
           <div className="delivery-fields">
             <div><label htmlFor="guest-phone">Teléfono o WhatsApp</label><input id="guest-phone" name="phone" type="tel" required minLength={10} maxLength={40} autoComplete="tel" /></div>
             {addressFields.map(field => <div key={field.name}>
@@ -172,9 +184,14 @@ function GuestCheckout({ settings }: { settings: Settings }) {
             </div>)}
           </div>
         </fieldset>}
+        {current?.choices && (current.choices.length ? <fieldset className="delivery-methods"><legend>Servicios disponibles</legend>
+          {current.choices.map(choice => <label key={choice.id}><input type="radio" name="carrier-service" checked={rateId === choice.id}
+            onChange={() => setRateId(choice.id)} /> {choice.name} · {choice.service} · {formatCents(choice.cents)}
+            {choice.days !== null && <> · {choice.days} {choice.days === 1 ? 'día estimado' : 'días estimados'}</>}</label>)}
+        </fieldset> : <p className="notice">La paquetería no devolvió servicios para esta dirección. Elige otra opción de entrega.</p>)}
         <div className="shop-actions">
           <a href="/carrito" className="button secondary">Editar carrito</a>
-          <button className="button" type="submit" disabled={busy}>
+          <button className="button" type="submit" disabled={busy || (method === 'carrier' && Boolean(current) && !selectedRate)}>
             {busy ? 'Verificando…' : current ? 'Preparar pago' : 'Cotizar pedido'}
           </button>
         </div>
@@ -184,8 +201,8 @@ function GuestCheckout({ settings }: { settings: Settings }) {
         {current ? <>
           <OrderLines items={current.items} />
           <dl><div><dt>Subtotal</dt><dd>{formatCents(current.subtotal_cents)}</dd></div>
-            <div><dt>Entrega</dt><dd>{formatCents(current.delivery_cents)}</dd></div>
-            <div className="order-total"><dt>Total MXN</dt><dd>{formatCents(current.total_cents)}</dd></div>
+            <div><dt>Entrega</dt><dd>{method === 'carrier' && !selectedRate ? 'Selecciona un servicio' : formatCents(deliveryCents ?? 0)}</dd></div>
+            <div className="order-total"><dt>Total MXN</dt><dd>{method === 'carrier' && !selectedRate ? 'Pendiente' : formatCents(totalCents ?? 0)}</dd></div>
           </dl><p className="shop-fine-print">Impuestos incluidos.</p>
         </> : <p>Consulta el importe vigente de los productos y la entrega.</p>}
         {draft && <p><a href={trackingPath(draft.token)}>Consultar pedido anterior</a></p>}

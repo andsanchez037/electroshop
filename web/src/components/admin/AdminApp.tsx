@@ -7,7 +7,7 @@ import ProductForm from './ProductForm';
 import ProductMediaEditor from './ProductMediaEditor';
 
 const modules: readonly [Module | 'products', string][] = [
-  ['overview', 'Resumen'], ['products', 'Productos'], ['inventory', 'Inventario'], ['orders', 'Pedidos'], ['payments', 'Pagos'], ['customers', 'Clientes'],
+  ['overview', 'Resumen'], ['products', 'Productos'], ['inventory', 'Inventario'], ['orders', 'Pedidos'], ['shipments', 'Envíos'], ['payments', 'Pagos'], ['customers', 'Clientes'],
 ];
 type Access = 'checking' | 'login' | 'denied' | 'admin' | 'error';
 const message = (error: unknown) => error instanceof AdminOperationError || error instanceof AdminAccessError ? error.message : 'No se pudo completar la operación. Comprueba tu conexión e inténtalo de nuevo.';

@@ -298,3 +298,9 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Se corrigió el filtro de credenciales de prueba de Checkout Pro para admitir el prefijo oficial `APP_USR`, con verificación de modo, vendedor y URL sandbox.
 - Revalidación local con 161 Vitest, 277 pgTAP, 11 migraciones, ambas carreras de concurrencia, Edge/axe, check, lint, semilla, build y auditorías con cero vulnerabilidades.
 - El paquete con SHA en el nombre cubre desde el CP-011 original. Se conservan los parches anteriores. La integración externa sigue sujeta a autorización, infraestructura y credenciales de prueba. [Matriz vigente](CP008_011_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](ELECTROSHOP_OWNER_ACTIONS.md)
+
+### 2026-12-02 — CP-012 / PASS_LOCAL
+
+- Entrega manual, recolección, paquetería, guía privada y conciliación. Dos migraciones aditivas y nuevas operaciones en checkout, pedido y administración. [Entrega](CP012_HANDOFF.md) · [Configuración](CP012_SHIPPING_SETUP.md)
+- Pasaron check, lint, 166 Vitest, seed, build, 277 pgTAP de base y 53 de envíos en ambas instalaciones, concurrencia de pago e inventario, Edge y axe. Cero hallazgos del asesor de seguridad local con nivel warn o superior.
+- Routing y proveedor alojados siguen BLOCKED_EXTERNAL. El checkout DEMO está deshabilitado para cobros por defecto. Auditoría npm contra el registro BLOCKED_DEPENDENCY.

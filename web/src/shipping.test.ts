@@ -1,0 +1,96 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest';
+import { configFrom, createCheckoutHandler } from '../netlify/lib/commerce';
+import { createCommercialAdminHandler } from '../netlify/lib/commercial-admin';
+import { skydropx, packageProfile, mexicanDestination } from '../netlify/lib/shipping-provider';
+import { quoteShipping, selectedShipping, shippingRuntime } from '../netlify/lib/shipping';
+
+const origin = 'http://127.0.0.1:4321';
+const config = configFrom({ COMMERCIAL_CHECKOUT_ENABLED: 'true', COMMERCIAL_CHECKOUT_MODE: 'local', APP_BASE_URL: origin,
+  COMMERCE_SUPABASE_URL: 'http://127.0.0.1:54321', COMMERCE_SUPABASE_PUBLISHABLE_KEY: 'fixture-client',
+  COMMERCE_SUPABASE_SERVER_KEY: 'fixture-server', COMMERCE_RATE_SECRET: 'synthetic-rate-fixture-value-only',
+  COMMERCE_TAX_MODE: 'included', COMMERCE_PICKUP_ENABLED: 'true' })!;
+const profile = { weight_g: 800, length_cm: 18, width_cm: 12, height_cm: 9, consignment_note: '11111111', package_type: '4G' };
+const env = { SHIPPING_ENABLED: 'true', SHIPPING_ENVIRONMENT: 'local', SHIPPING_PROVIDER: 'mock', SHIPPING_PACKAGE_PROFILES: JSON.stringify({ 'SKU-A': profile }) };
+const mock = shippingRuntime(env, 'local')!;
+const address = { postal_code: '82000', state: 'Sinaloa', municipality: 'Mazatlán', neighborhood: 'Centro', street: 'Prueba', exterior: '1' };
+const input = { action: 'quote', method: 'carrier', items: [{ sku: 'SKU-A', quantity: 1 }], name: 'Cliente sintético', email: 'buyer@example.invalid', phone: '5555550123', address };
+const operation = '53ac54bd-f197-481f-9524-a238c5515f10';
+const reference = 'ES-ABCD0123ABCD0123';
+
+const post = (data: object) => new Request(origin + '/test', { method: 'POST', headers: { origin, 'content-type': 'application/json',
+  authorization: 'Bearer synthetic-administrator-fixture-token' }, body: JSON.stringify(data) });
+
+describe('shipping quotes and provider configuration', () => {
+  it('requires environment separation and verified package profiles', () => {
+    expect(shippingRuntime(env, 'test')).toBeUndefined();
+    expect(shippingRuntime({ ...env, SHIPPING_ENVIRONMENT: 'live' }, 'live')).toBeUndefined();
+    expect(shippingRuntime({ ...env, SHIPPING_ENABLED: 'false' }, 'local')).toBeUndefined();
+    expect(shippingRuntime({ ...env, SHIPPING_PACKAGE_PROFILES: '{' }, 'local')).toBeUndefined();
+    expect(skydropx({}, 'test', fetch)).toBeUndefined();
+  });
+
+  it('quotes the verified cart and binds the server amount to the selected rate and delivery address', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ subtotal_cents: 100, items: [{ sku: 'SKU-A' }] }));
+    const { choices } = await quoteShipping(config, mock, { ...input, total: 1, shipping_cents: 0 }, fetcher);
+    const [choice] = choices;
+    expect(choice).toMatchObject({ cents: 9800, days: 3 });
+    const shippingGrant = choice!.grant;
+    const verified = await selectedShipping(config, mock, { ...input, shippingGrant });
+    expect(verified.quote).toMatchObject({ cents: 9800, environment: 'local', provider: 'mock' });
+    expect(verified.request).toMatchObject({ method: 'manual', shipping_rate: choice!.id });
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).p_request).toEqual({ method: 'manual', items: input.items });
+    const change = shippingGrant.endsWith('0') ? '1' : '0';
+    await expect(selectedShipping(config, mock, { ...input, shippingGrant: shippingGrant.slice(0, -1) + change })).rejects.toThrow('quote_changed');
+    await expect(selectedShipping(config, mock, { ...input, shippingGrant, address: { ...address, postal_code: '82001' } })).rejects.toThrow('quote_changed');
+  });
+
+  it('calls no provider for missing or unverified package profiles', async () => {
+    const provider = { ...mock.provider, quote: vi.fn<typeof mock.provider.quote>() };
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(true));
+    const handler = createCheckoutHandler(config, fetcher, true, { ...mock, provider });
+    const result = await handler(post({ ...input, items: [{ sku: 'REFERENCE', quantity: 1 }] }));
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: 'package_unavailable' });
+    expect(provider.quote).not.toHaveBeenCalled();
+  });
+
+  it('uses the Skydropx test host and serializes documented OAuth and quotation inputs', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ access_token: 'synthetic-access-token', expires_in: 7200 }))
+      .mockResolvedValueOnce(Response.json({ id: operation, is_completed: true, rates: [{ id: operation, success: true, currency_code: 'MXN',
+        shipment_creation_type: 'single', provider_name: 'qa', provider_display_name: 'Paquetería QA', provider_service_name: 'Prueba', total: '125.09', days: 2 }] }));
+    const provider = skydropx({ SKYDROPX_CLIENT_ID: 'fixture', SKYDROPX_CLIENT_SECRET: 'fixture', SKYDROPX_ORIGIN_JSON: JSON.stringify({ ...address,
+      street1: 'Origen sintético', name: 'Remitente', company: 'QA', phone: '5555550100', email: 'sender@example.invalid', reference: 'Pruebas' }) }, 'test', fetcher)!;
+    await expect(provider.quote(mexicanDestination(address), packageProfile(profile))).resolves.toEqual([
+      { id: operation, carrier: 'qa', name: 'Paquetería QA', service: 'Prueba', cents: 12509, days: 2 },
+    ]);
+    expect(fetcher.mock.calls.map(([url]) => String(url))).toEqual(['https://sb-pro.skydropx.com/api/v1/oauth/token', 'https://sb-pro.skydropx.com/api/v1/quotations']);
+    expect(String(fetcher.mock.calls[0]?.[1]?.body)).toContain('grant_type=client_credentials');
+    expect(String(fetcher.mock.calls[1]?.[1]?.body)).not.toContain('sender@example.invalid');
+    await expect(provider.label({ id: operation, label: 'https://invalid.example/label.pdf' })).rejects.toThrow('shipping_provider_unavailable');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('administrative shipping attempts', () => {
+  it('records ambiguous external responses and forbids repeating the external request', async () => {
+    const create = vi.fn<typeof mock.provider.create>().mockRejectedValue(new Error('synthetic timeout'));
+    const handlers: Record<string, unknown> = { details: { provider: 'mock', environment: 'local' }, claim: {
+      send: true, rate: {}, profile: {}, contact: {}, address: {} }, failed: { status: 'review' } };
+    const database = vi.fn<typeof fetch>(async (url, init) => {
+      if (String(url).endsWith('/commercial_rate_limit')) return Response.json(true);
+      if (String(url).endsWith('/auth/v1/user')) return Response.json({ id: operation });
+      const body = JSON.parse(String(init?.body));
+      return Response.json(handlers[body.p_action]);
+    });
+    const admin = createCommercialAdminHandler(config, undefined, database, { ...mock, provider: { ...mock.provider, create } });
+    const result = await admin(post({ action: 'carrier_create', reference, operation }));
+    expect(result.status).toBe(503);
+    expect(await result.json()).toEqual({ error: 'shipping_review' });
+    expect(database.mock.calls.some(([, init]) => String(init?.body).includes('"p_action":"failed"'))).toBe(true);
+    handlers.claim = { send: false };
+    expect((await admin(post({ action: 'carrier_create', reference, operation }))).status).toBe(409);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+});

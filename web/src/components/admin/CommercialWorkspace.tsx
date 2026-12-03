@@ -6,8 +6,11 @@ import {
 import { CommercialError, displayDate, mxn, Pages, PaymentTable, SaleTable, useAdminWrite, useCommercial, WriteMessages, type WorkspaceProps } from './CommercialCommon';
 import OrderDetail from './CommercialOrderDetail';
 import PaymentExceptions from './PaymentExceptions';
+import { shippingLabels } from '../../data/checkout-client';
 
-export type Module = 'overview' | 'orders' | 'inventory' | 'payments' | 'customers';
+export type Module = 'overview' | 'orders' | 'inventory' | 'payments' | 'customers' | 'shipments';
+const shipmentLabels = { ...shippingLabels, ready: 'Listo', preparing: 'En preparación', ready_for_dispatch: 'Listo para despacho',
+  requested: 'Solicitud en curso', review: 'Por conciliar', financial_hold: 'Revisión financiera' } as Record<string, string>;
 function Filter({ module, submit }: { module: Module; submit: (values: CommercialPayload) => void }) {
   const id = useId();
   const customers = module === 'customers';
@@ -19,14 +22,16 @@ function Filter({ module, submit }: { module: Module; submit: (values: Commercia
     submit(Object.fromEntries(Object.entries(form).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !!entry[1].trim())));
   }
   return <form className="admin-panel commerce-filter" onSubmit={apply}>
-    {module !== 'overview' && <div><label htmlFor={id + 'query'}>{customers ? 'Correo o teléfono exacto' : module === 'inventory' ? 'SKU o producto' : module === 'payments' ? 'Referencia o ID del pago' : 'Referencia o nombre'}</label>
-      <input id={id + 'query'} name="filter" required={customers} maxLength={254} autoComplete="off" /></div>}
+    {module !== 'overview' && <div><label htmlFor={id + 'query'}>{customers ? 'Correo o teléfono exacto' : module === 'inventory' ? 'SKU o producto' : module === 'payments' ? 'Referencia o ID del pago' : module === 'shipments' ? 'Referencia o número de guía' : 'Referencia o nombre'}</label>
+      <input id={id + 'query'} name="filter" required={customers} maxLength={module === 'shipments' ? 80 : 254} autoComplete="off" /></div>}
     {dates && <><div><label htmlFor={id + 'start'}>Desde (UTC)</label><input id={id + 'start'} name="start" type="date" /></div>
       <div><label htmlFor={id + 'end'}>Hasta (UTC)</label><input id={id + 'end'} name="end" type="date" /></div></>}
     {states && <div><label htmlFor={id + 'payment'}>Estado de pago</label><select id={id + 'payment'} name="payment"><option value="">Todos</option>
       {Object.entries(payLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>}
     {module === 'orders' && <div><label htmlFor={id + 'ship'}>Cumplimiento</label><select id={id + 'ship'} name="fulfillment"><option value="">Todos</option>
       {Object.entries(shipLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>}
+    {module === 'shipments' && <div><label htmlFor={id + 'ship'}>Estado de entrega</label><select id={id + 'ship'} name="shipment_state"><option value="">Todos</option>
+      {Object.entries(shipmentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>}
     {states && <div><label htmlFor={id + 'sort'}>Orden</label><select id={id + 'sort'} name="sort">
       <option value="recent">Más recientes</option><option value="oldest">Más antiguos</option></select></div>}
     <button className="button secondary" type="submit">{customers ? 'Buscar cliente' : 'Aplicar filtros'}</button>
@@ -81,7 +86,8 @@ function InventoryDetails({ stock, close, update, ...props }: WorkspaceProps & {
   </section>;
 }
 
-type Result = Overview | OrderRow[] | StockRow[] | VerifiedPayment[];
+interface ShipmentRow { reference: string; delivery_method: string; fulfillment_state: string; shipment_status: string | null; tracking_number: string | null; carrier: string | null }
+type Result = Overview | OrderRow[] | StockRow[] | VerifiedPayment[] | ShipmentRow[];
 export default function CommercialWorkspace({ module, ...props }: WorkspaceProps & { module: Module }) {
   const [filters, setFilters] = useState<CommercialPayload>({});
   const [offset, setOffset] = useState(0);
@@ -90,7 +96,7 @@ export default function CommercialWorkspace({ module, ...props }: WorkspaceProps
   const query = useCommercial<Result>(props, module === 'customers' && !filters.filter ? null : { ...filters, action: module, offset });
   const inventory = module === 'inventory' ? query.result as StockRow[] | undefined : undefined;
   const selected = chosen ? inventory?.find(item => item.id === chosen.id) ?? chosen : undefined;
-  const title: Record<Module, string> = { overview: 'Resumen comercial', orders: 'Pedidos', inventory: 'Inventario físico', payments: 'Pagos', customers: 'Clientes' };
+  const title: Record<Module, string> = { overview: 'Resumen comercial', orders: 'Pedidos', inventory: 'Inventario físico', payments: 'Pagos', customers: 'Clientes', shipments: 'Envíos y recolección' };
   const paged = Array.isArray(query.result) ? query.result : [];
   return <section className="commerce-workspace" aria-label={title[module]}>
     <h2>{title[module]}</h2>
@@ -110,6 +116,12 @@ export default function CommercialWorkspace({ module, ...props }: WorkspaceProps
           <PaymentTable rows={(paged as VerifiedPayment[]).slice(0, 20)} select={setReference} />
           <PaymentExceptions {...props} select={setReference} />
         </>}
+        {module === 'shipments' && <SaleTable label="Envíos y recolección" columns={['Pedido', 'Método', 'Estado', 'Paquetería', 'Guía']}
+          rows={(paged as ShipmentRow[]).slice(0, 20).map(item => ({ id: item.reference, cells: [
+            <button className="text-button" onClick={() => setReference(item.reference)}>{item.reference}</button>,
+            item.delivery_method === 'pickup' ? 'Recolección local' : 'Entrega a domicilio',
+            shipmentLabels[item.shipment_status ?? item.fulfillment_state] ?? shipLabels[item.fulfillment_state], item.carrier ?? '—', item.tracking_number ?? '—',
+          ] }))} />}
         {inventory && <SaleTable label="Inventario físico" columns={['Producto', 'Físico', 'Reservado', 'Disponible', 'Umbral', 'Disponibilidad']}
           rows={inventory.slice(0, 20).map(item => ({ id: item.id, cells: [
             <button className="text-button" onClick={() => setChosen(item)}>{item.sku} · {item.name}</button>,

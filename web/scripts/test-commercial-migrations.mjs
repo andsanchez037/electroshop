@@ -32,6 +32,8 @@ const migrations = new URL('../../supabase/migrations/', import.meta.url);
 const files = readdirSync(migrations).filter(name => /^\d{14}_.+\.sql$/.test(name)).sort();
 const seed = readFileSync(new URL('../../supabase/seed.sql', import.meta.url), 'utf8');
 const correction = '20261201145926_commercial_review_corrections.sql';
+const accepted = '20261202055758_checkout_exception_merchant_guard.sql';
+const shippingTests = new URL('../../supabase/tests/database/shipping_manual.test.sql', import.meta.url);
 assert.ok(files.includes(correction));
 const run = randomBytes(6).toString('hex');
 const product = randomUUID();
@@ -112,6 +114,7 @@ for (const mode of ['fresh', 'upgrade']) {
       'grant usage on schema extensions to anon,authenticated,service_role;', 'Bootstrap local Supabase extensions');
     sql(db, auth.stdout.replace(/^ALTER DEFAULT PRIVILEGES .+;\r?$/gm, ''), 'Bootstrap Auth schema');
     assert.equal(sql(db, "select to_regclass('public.products') is null;", 'Verify empty application schema'), 't');
+    let legacyTracking;
     for (const file of files) {
       sql(db, readFileSync(new URL(file, migrations), 'utf8'), file);
       if (mode === 'upgrade' && file === correction) {
@@ -120,6 +123,7 @@ for (const mode of ['fresh', 'upgrade']) {
         assert.equal(sql(db, observation('legacy-invalid', 0, 124, '801') +
           observation('legacy-approved', 2, 125, '803', '9900812'), 'Pre-upgrade ledger and exception'), 'exception\nrecorded');
       }
+      if (mode === 'upgrade' && file === accepted) legacyTracking = JSON.parse(sql(db, 'select ' + guest(2), 'Save CP-011 tracking projection'));
     }
     if (mode === 'fresh') {
       sql(db, seed, 'Reference catalog');
@@ -130,6 +134,10 @@ for (const mode of ['fresh', 'upgrade']) {
       await race(db);
       globalThis.console.log('PASS: ' + files.length + ' migrations from an empty application schema; seed 16/4; pgTAP 72/72; concurrent payment race and deduplication.');
     } else {
+      assert.ok(legacyTracking);
+      const { shipping, ...tracking } = JSON.parse(sql(db, 'select ' + guest(2), 'Verify tracking after shipping migration'));
+      assert.equal(shipping, null);
+      assert.deepEqual(tracking, legacyTracking);
       assert.equal(sql(db, state + "select " + guest(2) + "->>'payment'; select count(*) from electroshop_private.payment_exceptions where provider_id='" +
         payment + "' and merchant_order_id is null; select merchant_order_id from electroshop_private.payments where provider_id='9900812';",
       'Upgrade retains capabilities, legacy exception, payment and inventory'), 'pending:pending\n2:2\napproved\n1\n803');
@@ -138,6 +146,9 @@ for (const mode of ['fresh', 'upgrade']) {
       'exception\npending:pending\n2:2\nrecorded\napproved:pending\n1:1');
       globalThis.console.log('PASS: both additive guard migrations preserved existing guest access, ledger, exceptions and inventory; prior association remains enforceable.');
     }
+    const shippingTap = sql(db, readFileSync(shippingTests, 'utf8'), 'Shipping pgTAP (' + mode + ')');
+    assert.ok(completeTap(shippingTap, 53), shippingTap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
+    globalThis.console.log('PASS: shipping pgTAP 53/53 (' + mode + ').');
   } finally {
     sql('postgres', 'drop database ' + db + ' with (force);', 'Remove isolated test database');
   }

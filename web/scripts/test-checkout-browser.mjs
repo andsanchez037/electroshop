@@ -15,28 +15,33 @@ import { adminRequest, setupAdminFixture, createVerifiedInventory, verifyAdminFl
 import { createCommercialAdminHandler } from '../netlify/lib/commercial-admin.ts';
 import { configFrom, createCheckoutHandler, createStockHandler, createExpiryHandler } from '../netlify/lib/commerce.ts';
 import { createPaymentHandler, createWebhookHandler } from '../netlify/lib/checkout-pro.ts';
+import { shippingRuntime } from '../netlify/lib/shipping.ts';
 
 const root = fileURLToPath(new globalThis.URL('../', import.meta.url));
 const repo = resolve(root, '..');
+const flags = new Set(process.argv.slice(2));
+const shipping = flags.has('--shipping');
+const full = flags.has('--admin');
+const screenshots = !flags.has('--no-screenshots');
+assert.ok([...flags].every(flag => ['--admin','--shipping','--no-screenshots'].includes(flag)) && (!shipping || full));
+const project = shipping ? 'electroshop-cp012-qa' : 'electroshop-local';
+const workdir = shipping ? resolve(root, 'node_modules/.cache', project) : repo;
+const container = 'supabase_db_' + project;
 const run = (name, args, input) => spawnSync(name, args, {
   cwd: root, input, encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 4 * 1024 * 1024,
 });
 const sql = (statement) => {
-  const result = run('docker', ['exec', '-i', 'supabase_db_electroshop-local', 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'], statement);
+  const result = run('docker', ['exec', '-i', container, 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'postgres'], statement);
   if (result.status !== 0) throw new Error('Synthetic SQL failed; output withheld.');
   return result.stdout.trim();
 };
-const flags = new Set(process.argv.slice(2));
-const full = flags.has('--admin');
-const screenshots = !flags.has('--no-screenshots');
-assert.ok([...flags].every(flag => ['--admin','--no-screenshots'].includes(flag)), 'Only local browser scenarios are accepted');
 const docker = run('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
 assert.ok(isLocalDocker(process.env.DOCKER_HOST || docker.stdout?.trim() || ''));
-assert.equal(run('docker', ['inspect', '--format', '{{ index .Config.Labels "com.supabase.cli.project" }}', 'supabase_db_electroshop-local']).stdout.trim(), 'electroshop-local');
-const local = run('supabase', ['status', '--workdir', repo, '-o', 'json']);
+assert.equal(run('docker', ['inspect', '--format', '{{ index .Config.Labels "com.supabase.cli.project" }}', container]).stdout.trim(), project);
+const local = run('supabase', ['status', '--workdir', workdir, '-o', 'json']);
 assert.equal(local.status, 0, 'Start the local Supabase stack.');
 const keys = JSON.parse(local.stdout);
-assert.equal(keys.API_URL, 'http://127.0.0.1:54321');
+assert.equal(keys.API_URL, 'http://127.0.0.1:' + (shipping ? '55421' : '54321'));
 assert.ok(keys.PUBLISHABLE_KEY && (keys.SECRET_KEY || keys.SERVICE_ROLE_KEY));
 const cache = resolve(root, 'node_modules', '.cache');
 mkdirSync(cache, { recursive: true });
@@ -59,8 +64,13 @@ const cfg = configFrom({
 assert.ok(cfg);
 const preferenceOrders = new Map();
 const observations = new Map();
+const tag = randomUUID();
+const sku = 'QA-COMMERCE-' + tag.slice(0, 8).toUpperCase();
+const logistics = shipping ? shippingRuntime({ SHIPPING_ENABLED: 'true', SHIPPING_ENVIRONMENT: 'local', SHIPPING_PROVIDER: 'mock',
+  SHIPPING_PACKAGE_PROFILES: JSON.stringify({ [sku]: { weight_g: 850, length_cm: 18, width_cm: 12, height_cm: 9, consignment_note: '11111111', package_type: '4G' } }),
+}, cfg.mode) : undefined;
 const checkoutRuntime = {
-  config: cfg, enabled: true, webhookSecret: randomBytes(32).toString('hex'),
+  config: cfg, enabled: true, shipping: logistics, webhookSecret: randomBytes(32).toString('hex'),
   provider: {
     name: 'mock',
     async create(order) {
@@ -96,7 +106,7 @@ function paymentNotification(id) {
   });
 }
 
-const checkout = createCheckoutHandler(cfg);
+const checkout = createCheckoutHandler(cfg, globalThis.fetch, true, logistics);
 const pay = createPaymentHandler(checkoutRuntime);
 const webhook = createWebhookHandler(checkoutRuntime);
 const administer = createCommercialAdminHandler(cfg, checkoutRuntime);
@@ -116,7 +126,9 @@ const server = createServer(async (incoming, res) => {
       const seed = { method: incoming.method, headers: incoming.headers,
         ...(incoming.method === 'POST' && { body: Buffer.concat(chunks) }) };
       // Browser journeys and the separate failure fixtures represent distinct local clients.
-      const ip = incoming.headers['x-fixture-client'] === 'direct' ? '127.0.0.2' : '127.0.0.1';
+      const client = incoming.headers['x-fixture-client'];
+      const ip = client === 'direct' ? '127.0.0.2' : typeof client === 'string' && /^journey-[3-6]$/.test(client)
+        ? '127.0.0.' + client.at(-1) : '127.0.0.1';
       const result = await handler(new globalThis.Request(url, seed), { ip });
       res.writeHead(result.status, Object.fromEntries(result.headers));
       res.end(Buffer.from(await result.arrayBuffer()));
@@ -129,10 +141,8 @@ const server = createServer(async (incoming, res) => {
     res.end(await readFile(file));
   } catch { res.writeHead(404); res.end(); }
 });
-const tag = randomUUID();
 let product = tag;
 let fixture, lastAdmin, lastOrder, lastPayment, firstTracking;
-const sku = 'QA-COMMERCE-' + tag.slice(0, 8).toUpperCase();
 const otherProduct = randomUUID();
 const otherSku = sku + '-ALT';
 let browser;
@@ -164,7 +174,7 @@ try {
       headers: { origin: site, 'content-type': 'application/json' }, body: '{"action":"orders"}' });
     assert.equal(denied.status, 401);
   }
-  const dest = resolve(repo, full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
+  const dest = resolve(repo, shipping ? 'docs/evidencia/CP-012' : full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
   if (screenshots) mkdirSync(dest, { recursive: true });
   const evidence = async (page, pageName, width, theme) => {
     assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), pageName);
@@ -174,7 +184,9 @@ try {
     if (screenshots) await page.screenshot({ path: join(dest, [pageName, width, theme].join('-') + '.png'), fullPage: true });
   };
   for (const [width, theme] of [[360, 'light'], [360, 'dark'], [1440, 'light'], [1440, 'dark']]) {
+    const carrierCheckout = shipping && width === 360 && theme === 'light';
     const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const customer = 'journey-' + ((width === 360 ? 3 : 5) + (theme === 'dark' ? 1 : 0));
     const blockedStorage = width === 360 && theme === 'dark';
     if (blockedStorage) await context.addInitScript((previousToken) => {
       if (globalThis.location.protocol !== 'http:') return;
@@ -200,7 +212,8 @@ try {
     await context.addInitScript((preference) => globalThis.localStorage.setItem('electroshop-theme', preference), theme);
     await context.route('**/*', route => {
       const target = new globalThis.URL(route.request().url());
-      if (target.origin === site || (target.origin === keys.API_URL && (target.pathname.startsWith('/rest/v1/') || (full && target.pathname.startsWith('/auth/v1/'))))) return route.continue();
+      if (target.origin === site) return route.continue({ headers: { ...route.request().headers(), 'x-fixture-client': customer } });
+      if (target.origin === keys.API_URL && (target.pathname.startsWith('/rest/v1/') || (full && target.pathname.startsWith('/auth/v1/')))) return route.continue();
       errors.push('external network');
       return route.abort();
     });
@@ -217,10 +230,10 @@ try {
     await page.getByRole('heading', { name: 'Datos de contacto' }).waitFor();
     await page.getByLabel('Nombre completo').fill('Comprador sintético');
     await page.getByLabel('Correo electrónico').fill('buyer@example.invalid');
-    if (theme === 'dark') {
-      await page.getByRole('radio', { name: 'Entrega manual' }).check();
-      for (const [label, value] of [['Teléfono o WhatsApp', '5550001234'], ['Código postal','01000'], ['Estado','Ejemplo'],
-        ['Municipio o ciudad','Municipio'], ['Colonia','Colonia'], ['Calle','Calle de prueba'], ['Número exterior','12']]) {
+    if (theme === 'dark' || carrierCheckout) {
+      await page.getByRole('radio', { name: carrierCheckout ? 'Paquetería' : 'Entrega manual', exact: true }).check();
+      for (const [label, value] of [['Teléfono o WhatsApp', '5550001234'], ['Código postal','82000'], ['Estado','Sinaloa'],
+        ['Municipio o ciudad','Mazatlán'], ['Colonia','Centro'], ['Calle','Calle de prueba'], ['Número exterior','12']]) {
         await page.getByLabel(label, { exact: true }).fill(value);
       }
       for (const [label, limit, original] of [['Calle',120,'Calle de prueba'], ['Número exterior',20,'12'],
@@ -234,6 +247,7 @@ try {
       }
     }
     await page.getByRole('button', { name: 'Cotizar pedido' }).click();
+    if (carrierCheckout) await page.getByRole('radio', { name: /Paquetería simulada.*Estándar/ }).check();
     await page.getByRole('button', { name: 'Preparar pago' }).waitFor();
     await evidence(page, 'checkout', width, theme);
     const beforePreference = preferenceOrders.size;
@@ -391,8 +405,50 @@ try {
       admin.on('pageerror', () => errors.push('admin page exception'));
       await fixture.login(admin, site);
       await verifyAdminFlow(admin, last.reference, sku, (tab, name) => evidence(tab, name, width, theme));
-      await guest.getByRole('button', { name: 'Actualizar estado' }).click();
-      await guest.getByText('Listo para despacho', { exact: true }).waitFor();
+      const [updatedTracking] = await Promise.all([guest.waitForResponse(response => response.url().endsWith('/commercial-checkout')
+        && response.request().postDataJSON()?.action === 'get'), guest.getByRole('button', { name: 'Actualizar estado' }).click()]);
+      assert.equal(updatedTracking.status(), 200, 'Tracking after preparation: ' + (await updatedTracking.json()).error);
+      await guest.getByText(theme === 'light' && !carrierCheckout ? 'Listo para recoger' : 'Listo para despacho', { exact: true }).waitFor();
+      if (shipping && !(width === 1440 && theme === 'dark')) {
+        stage = 'shipping and pickup ' + width + ' ' + theme;
+        await admin.getByRole('navigation', { name: 'Navegación administrativa' }).getByRole('button', { name: 'Envíos', exact: true }).click();
+        await admin.getByLabel('Referencia o número de guía').fill(last.reference);
+        await admin.getByRole('button', { name: 'Aplicar filtros' }).click();
+        await admin.getByRole('button', { name: last.reference, exact: true }).click();
+        const delivery = admin.getByRole('region', { name: 'Envío y recolección', exact: true });
+        const register = delivery.getByRole('button', { name: 'Registrar entrega' });
+        if (carrierCheckout) {
+          await delivery.getByRole('button', { name: 'Crear envío de paquetería' }).click();
+          const label = delivery.getByRole('button', { name: 'Descargar guía PDF' });
+          await label.waitFor();
+          const repeated = await adminRequest(admin, { action: 'carrier_create', reference: last.reference, operation: randomUUID() });
+          assert.equal(repeated.status, 409);
+          const [pdf] = await Promise.all([admin.waitForEvent('download'), label.click()]);
+          assert.match(pdf.suggestedFilename(), /^ES-[A-F0-9]{16}\.pdf$/);
+          await register.click();
+          await delivery.getByText('Enviado', { exact: true }).waitFor();
+          await delivery.getByRole('button', { name: 'Actualizar seguimiento' }).click();
+          await delivery.getByText('Entregado', { exact: true }).waitFor();
+        } else if (theme === 'dark') {
+          await delivery.getByLabel('Paquetería (opcional)').fill('Transportista de prueba');
+          await delivery.getByLabel('Número de guía (opcional)').fill('QA-MANUAL-001');
+          await register.click();
+          await delivery.getByRole('combobox', { name: 'Acción de entrega' }).selectOption('dispatch');
+          await register.click();
+          await delivery.getByRole('combobox', { name: 'Acción de entrega' }).selectOption('deliver');
+          const [delivered] = await Promise.all([admin.waitForResponse(response => response.url().endsWith('/commercial-admin')
+            && response.request().postDataJSON()?.action === 'shipping_deliver'), register.click()]);
+          assert.equal(delivered.status(), 200, 'Manual delivery RPC: ' + (await delivered.json()).error);
+          await delivery.getByText('Entregado', { exact: true }).waitFor();
+        } else {
+          await register.click();
+          await delivery.getByText('Recogido', { exact: true }).waitFor();
+        }
+        await evidence(admin, 'envio-admin', width, theme);
+        await guest.getByRole('button', { name: 'Actualizar estado' }).click();
+        await guest.getByText(theme === 'light' && !carrierCheckout ? 'Recogido' : 'Entregado', { exact: true }).first().waitFor();
+        await evidence(guest, 'envio-seguimiento', width, theme);
+      }
       lastAdmin = admin;
       lastOrder = last;
       lastPayment = id;
@@ -478,7 +534,7 @@ try {
   const orderKeys = "select order_id as id from electroshop_private.order_items where product_id in ('" + product + "','" + otherProduct + "')";
   const orderIds = sql('select id from (' + orderKeys + ') matched;').split(/\r?\n/).filter(Boolean);
   sql('begin; delete from electroshop_private.payment_events where provider=\'mock\' and provider_id in (select provider_id from electroshop_private.payments where order_id in (' + orderKeys + ') union select provider_id from electroshop_private.payment_exceptions where order_id in (' + orderKeys + '));' +
-    ['payment_exceptions','payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
+    [...(shipping ? ['shipping_attempts','shipments','shipping_orders'] : []),'payment_exceptions','payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
       .map((table) => 'delete from electroshop_private.' + table + ' where order_id in (' + orderKeys + ');').join('') +
     'delete from electroshop_private.orders where id::text in (' +
     orderIds.map((id) => "'" + id + "'").concat("''").join(',') + "); delete from electroshop_private.inventory_movements where product_id='" +
@@ -486,7 +542,7 @@ try {
     "'; delete from electroshop_private.inventory where product_id='" + product +
     "'; delete from electroshop_private.inventory where product_id='" + otherProduct +
     "'; delete from public.products where id in ('" + product + "','" + otherProduct + "'); commit;");
-  const buckets = ['127.0.0.1','127.0.0.2'].flatMap(ip => ['checkout','new-payment','availability','commercial-admin','stock'].map(scope =>
+  const buckets = [1,2,3,4,5,6].map(part => '127.0.0.' + part).flatMap(ip => ['checkout','shipping-quotes','new-payment','availability','commercial-admin','shipping-admin','stock'].map(scope =>
     createHmac('sha256', cfg.rateSecret).update(scope + ':' + ip).digest('hex')));
   sql('delete from electroshop_private.commercial_rate where bucket in (' +
     buckets.map(bucket => "decode('" + bucket + "','hex')").join(',') + ');');

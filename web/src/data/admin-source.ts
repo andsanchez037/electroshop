@@ -117,9 +117,13 @@ export function gatewayFor(client: SupabaseClient): AdminGateway {
           case 'provider_unavailable':
             throw new AdminOperationError('Proveedor de pagos no disponible. La conciliación quedó registrada para revisión.');
           case 'payment_exception_open':
-            throw new AdminOperationError('Concilia las incidencias de pago antes de preparar el pedido.');
+            throw new AdminOperationError('Concilia las incidencias de pago antes de continuar con el pedido.');
+          case 'shipping_review':
+            throw new AdminOperationError('Revisa el envío en la paquetería y concilia el intento antes de continuar.');
+          case 'shipping_provider_unavailable':
+            throw new AdminOperationError('El proveedor de paquetería no está disponible para este pedido.');
           case 'provider_mismatch':
-            throw new AdminOperationError('El pago verificado no corresponde a esta orden.');
+            throw new AdminOperationError('El registro verificado en el proveedor no corresponde a este pedido.');
           case 'request_conflict':
             throw new AdminOperationError('La operación ya se registró con otros datos. Actualiza el panel.');
           case 'invalid_input':

@@ -5,6 +5,7 @@ import {
   type WorkspaceProps,
 } from './CommercialCommon';
 import { PaymentExceptionTable } from './PaymentExceptions';
+import ManualFulfillment from './ManualFulfillment';
 
 const exceptions: Record<string, string> = {
   reservation_expired: 'Reserva vencida', payment_rejected: 'Pago rechazado', payment_cancelled: 'Pago cancelado',
@@ -133,6 +134,7 @@ export default function OrderDetail({ reference, close, ...props }: WorkspacePro
       <SaleTable label="Productos comprados" columns={['SKU', 'Producto', 'Cantidad', 'Precio unitario']}
         rows={order.items.map(item => ({ id: item.sku, cells: [item.sku, item.name, item.quantity, mxn(item.unit_cents)] }))} />
       <Changes order={order} refresh={refresh} blocked={!incidents.result || !!firstOpen} {...props} />
+      <ManualFulfillment order={order} refresh={refresh} blocked={!incidents.result || !!firstOpen} {...props} />
       <h3>Intentos de pago</h3>
       <SaleTable label="Intentos de pago" columns={['Proveedor', 'Preferencia', 'Estado', 'Entorno', 'Fecha']}
         rows={order.attempts.map(item => ({ id: item.provider, cells: [item.provider, item.preference_id ?? 'Pendiente',

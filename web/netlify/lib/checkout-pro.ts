@@ -3,12 +3,14 @@ import {
   rate, record, rpc, string, tokenPattern, uuid, type Config, type Context, type Env, type Fetch, type Json,
 } from './commerce.ts';
 import { createMercadoPago, paymentIdPattern, providerConfig, type Observation, type Option, type Order, type PaymentProvider } from './mercado-pago.ts';
+import { selectedShipping, shippingRuntime, type ShippingRuntime } from './shipping.ts';
 
 export interface PaymentRuntime {
   config: Config;
   provider: PaymentProvider;
   webhookSecret: string;
   enabled: boolean;
+  shipping?: ShippingRuntime;
 }
 
 export function paymentRuntime(env: Env): PaymentRuntime | undefined {
@@ -18,6 +20,7 @@ export function paymentRuntime(env: Env): PaymentRuntime | undefined {
   return {
     config, webhookSecret: settings.secret, provider: createMercadoPago(config, settings),
     enabled: env.COMMERCIAL_CHECKOUT_ENABLED === 'true',
+    shipping: shippingRuntime(env, config.mode),
   };
 }
 
@@ -40,7 +43,16 @@ export function createPaymentHandler(runtime: PaymentRuntime | undefined, fetche
       p_preference: option?.id ?? null, p_url: option?.url ?? null,
     }, fetcher).then(asAttempt);
 
-    const attempt = await claim('claim', undefined, input.action === 'start');
+    let attempt: Attempt;
+    if (input.action === 'start' && input.method === 'carrier') {
+      const { quote, request } = await selectedShipping(config, runtime.shipping, input);
+      attempt = asAttempt(await rpc(config, 'checkout_shipping_claim', {
+        p_token: string(input.token, tokenPattern), p_key: string(input.key, uuid), p_request: request, p_config: config.pricing,
+        p_total: integer(input.total, 1, Number.MAX_SAFE_INTEGER), p_payment_provider: provider.name, p_environment: config.mode, p_quote: quote,
+      }, fetcher));
+    } else {
+      attempt = await claim('claim', undefined, input.action === 'start');
+    }
     let output = attempt;
     if (attempt.state !== 'ready') {
       try {

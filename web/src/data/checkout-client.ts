@@ -1,11 +1,22 @@
 import { loadProducts } from './catalog';
 import { orderReferencePattern, paymentReturnPage, preferenceIdPattern, trackingPage } from './checkout-paths';
 
-export interface Settings { enabled: boolean; pickup: boolean; manual: boolean; simulatedProvider: boolean }
+export interface Settings { enabled: boolean; pickup: boolean; manual: boolean; simulatedProvider: boolean; carrier?: boolean }
 export interface Line { sku: string; name: string; quantity: number; unit_cents: number }
-export interface Quote { currency: 'MXN'; subtotal_cents: number; total_cents: number; delivery_cents: number; items: Line[] }
+export interface DeliveryChoice { id: string; name: string; service: string; days: number | null; cents: number; grant: string }
+export interface Quote { currency: 'MXN'; subtotal_cents: number; total_cents: number; delivery_cents: number; items: Line[]; choices?: DeliveryChoice[] }
+export interface ShippingProgress {
+  status: string; carrier: string | null; tracking_number: string | null;
+  dispatched_at: string | null; delivered_at: string | null;
+}
+export const shippingLabels: Record<string, string> = {
+  ready: 'Listo para despacho', dispatched: 'Enviado', in_transit: 'En tránsito', out_for_delivery: 'En reparto',
+  delivered: 'Entregado', exception: 'Incidencia de entrega', returned: 'Devuelto al remitente', picked_up: 'Recogido',
+};
 export interface Order extends Quote {
   reference: string; payment: string; fulfillment: string; created_at: string; expires_at: string; resume_allowed: boolean; simulation?: boolean;
+  delivery_method?: 'manual' | 'pickup'; shipping?: ShippingProgress | null;
+  shipping_carrier?: string; shipping_service?: string; estimated_days?: number | null;
 }
 
 export class CheckoutError extends Error {
@@ -34,7 +45,7 @@ export function checkoutSettings() {
         if (!response.ok) return disabled;
         const data = await response.json() as Partial<Settings>;
         if (data.enabled !== true) return disabled;
-        return { enabled: true, pickup: data.pickup === true, manual: data.manual === true, simulatedProvider: data.simulatedProvider === true };
+        return { enabled: true, pickup: data.pickup === true, manual: data.manual === true, simulatedProvider: data.simulatedProvider === true, carrier: data.carrier === true };
       }).catch(() => disabled);
   }
   return probe;

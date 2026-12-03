@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatCents } from '../../data/cart';
 import { cart } from '../../data/cart-store';
 import {
-  checkoutRequest, CheckoutError, currentCapability, forgetCapability, paymentRedirect, trackingToken, type Order, type PaymentRedirect,
+  checkoutRequest, CheckoutError, currentCapability, forgetCapability, paymentRedirect, shippingLabels, trackingToken, type Order, type PaymentRedirect,
 } from '../../data/checkout-client';
 import { actionMessage, OrderLines, SaveTrackingLink } from './GuestCheckout';
 
@@ -103,7 +103,19 @@ export default function OrderTracking() {
     <p><strong>{order.reference}</strong> · <time dateTime={order.created_at}>{date.format(new Date(order.created_at))}</time></p>
     <OrderLines items={order.items} />
     <dl><div><dt>Total MXN</dt><dd>{formatCents(order.total_cents)}</dd></div>
-      <div><dt>Cumplimiento</dt><dd>{fulfillment[order.fulfillment] ?? fulfillment.manual_review}</dd></div></dl>
+      <div><dt>Preparación</dt><dd>{order.delivery_method === 'pickup' && order.fulfillment === 'ready_for_dispatch'
+        ? 'Listo para recoger' : fulfillment[order.fulfillment] ?? fulfillment.manual_review}</dd></div>
+      {order.delivery_method && <div><dt>Método</dt><dd>{order.delivery_method === 'pickup' ? 'Recolección local' : 'Entrega a domicilio'}</dd></div>}
+      {order.shipping_service && <div><dt>Servicio</dt><dd>{order.shipping_carrier} · {order.shipping_service}</dd></div>}
+      {order.estimated_days != null && <div><dt>Plazo estimado del servicio</dt><dd>{order.estimated_days} {order.estimated_days === 1 ? 'día' : 'días'}</dd></div>}
+      {order.shipping && <>
+        <div><dt>Seguimiento</dt><dd>{shippingLabels[order.shipping.status] ?? 'En revisión'}</dd></div>
+        {order.shipping.carrier && <div><dt>Paquetería</dt><dd>{order.shipping.carrier}</dd></div>}
+        {order.shipping.tracking_number && <div><dt>Número de guía</dt><dd>{order.shipping.tracking_number}</dd></div>}
+        {order.shipping.delivered_at && <div><dt>{order.delivery_method === 'pickup' ? 'Fecha de recolección' : 'Fecha de entrega'}</dt>
+          <dd><time dateTime={order.shipping.delivered_at}>{date.format(new Date(order.shipping.delivered_at))}</time></dd></div>}
+      </>}
+    </dl>
     <p>Guarda el enlace de seguimiento. Permite consultar el pedido sin iniciar sesión.</p>
     <SaveTrackingLink token={token} />
     {notice && <p role="alert" className="notice">{notice}</p>}
