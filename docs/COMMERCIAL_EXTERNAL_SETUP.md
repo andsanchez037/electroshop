@@ -63,3 +63,6 @@ La operación local llega a listo para despacho, con recolección o entrega manu
 ## Reproducir localmente
 
 Desde la raíz verifica el stack Supabase en loopback y aplica las migraciones al stack local. Desde `web/` ejecuta `npm.cmd run check`, `npm.cmd run lint`, `npm.cmd run test`, `npm.cmd run seed:check`, `npm.cmd run test:db` y `npm.cmd run build`. Ejecuta `npm.cmd run smoke -- --no-screenshots` después del build DEMO, `node scripts/test-commerce-concurrency.mjs` y `node scripts/test-checkout-browser.mjs --admin`. Para Auth y medios heredados ejecuta `npm.cmd run test:admin:local`. Todas las verificaciones comerciales locales usan fixtures sintéticos. [Evidencia y continuidad](CP011_COMMERCIAL_CHECKPOINT.md)
+# Preparación de envíos, mensajes y publicación
+
+Continúa con la [guía de entorno consolidada](ELECTROSHOP_ENVIRONMENT_SETUP.md), [paquetería](CP012_SHIPPING_SETUP.md), [notificaciones](CP013_NOTIFICATION_SETUP.md) y [dominio](CP014_DOMAIN_SETUP.md). Aplica las migraciones pendientes en orden en staging después de autorización, respaldo comprobado y revisión de RLS. Solo el operador habilita el checkout live mediante los controles documentados y la aprobación de políticas y configuración.

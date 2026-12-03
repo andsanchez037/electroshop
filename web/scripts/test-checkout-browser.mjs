@@ -17,15 +17,18 @@ import { configFrom, createCheckoutHandler, createStockHandler, createExpiryHand
 import { createPaymentHandler, createWebhookHandler } from '../netlify/lib/checkout-pro.ts';
 import { shippingRuntime } from '../netlify/lib/shipping.ts';
 import { createNotificationWorker, notificationsRuntime } from '../netlify/lib/notifications.ts';
+import { policyRuntime } from '../netlify/lib/policy-evidence.ts';
 
 const root = fileURLToPath(new globalThis.URL('../', import.meta.url));
 const repo = resolve(root, '..');
 const flags = new Set(process.argv.slice(2));
 const shipping = flags.has('--shipping');
 const notifications = flags.has('--notifications');
+const launch = flags.has('--launch');
 const full = flags.has('--admin');
 const screenshots = !flags.has('--no-screenshots');
-assert.ok([...flags].every(flag => ['--admin','--shipping','--notifications','--no-screenshots'].includes(flag)) && (!shipping || full) && (!notifications || shipping));
+assert.ok([...flags].every(flag => ['--admin','--shipping','--notifications','--launch','--no-screenshots'].includes(flag))
+  && (!shipping || full) && (!notifications || shipping) && (!launch || notifications));
 const project = shipping ? 'electroshop-cp012-qa' : 'electroshop-local';
 const workdir = shipping ? resolve(root, 'node_modules/.cache', project) : repo;
 const container = 'supabase_db_' + project;
@@ -66,13 +69,15 @@ const cfg = configFrom({
 assert.ok(cfg);
 const preferenceOrders = new Map();
 const observations = new Map();
+const policies = launch ? policyRuntime({ COMMERCE_POLICY_FIXTURE: 'true' }, cfg) : undefined;
+const acceptance = policies ? { terms: true, privacy: true, marketing: false, versions: policies.set.versions } : undefined;
 const tag = randomUUID();
 const sku = 'QA-COMMERCE-' + tag.slice(0, 8).toUpperCase();
 const logistics = shipping ? shippingRuntime({ SHIPPING_ENABLED: 'true', SHIPPING_ENVIRONMENT: 'local', SHIPPING_PROVIDER: 'mock',
   SHIPPING_PACKAGE_PROFILES: JSON.stringify({ [sku]: { weight_g: 850, length_cm: 18, width_cm: 12, height_cm: 9, consignment_note: '11111111', package_type: '4G' } }),
 }, cfg.mode) : undefined;
 const checkoutRuntime = {
-  config: cfg, enabled: true, shipping: logistics, webhookSecret: randomBytes(32).toString('hex'),
+  config: cfg, enabled: true, shipping: logistics, policies, webhookSecret: randomBytes(32).toString('hex'),
   provider: {
     name: 'mock',
     async create(order) {
@@ -92,9 +97,10 @@ const checkoutRuntime = {
   },
 };
 function requestJson(path, body, authorization) {
+  const payload = path === 'crear-pago' && body.action === 'start' && acceptance && !Object.hasOwn(body, 'policy') ? { ...body, policy: acceptance } : body;
   return globalThis.fetch(site + '/.netlify/functions/' + path, {
     method: 'POST', headers: { origin: site, 'content-type': 'application/json', 'x-fixture-client': 'direct', ...(authorization && { authorization }) },
-    body: JSON.stringify(body),
+    body: JSON.stringify(payload),
   });
 }
 function paymentNotification(id) {
@@ -108,7 +114,7 @@ function paymentNotification(id) {
   });
 }
 
-const checkout = createCheckoutHandler(cfg, globalThis.fetch, true, logistics);
+const checkout = createCheckoutHandler(cfg, globalThis.fetch, true, logistics, false, policies?.set);
 const workerToken = randomBytes(32).toString('hex');
 const notificationWorker = notifications ? createNotificationWorker(notificationsRuntime({
   COMMERCIAL_CHECKOUT_MODE: 'local', APP_BASE_URL: site, COMMERCE_SUPABASE_URL: keys.API_URL,
@@ -118,7 +124,7 @@ const notificationWorker = notifications ? createNotificationWorker(notification
 })) : undefined;
 const pay = createPaymentHandler(checkoutRuntime);
 const webhook = createWebhookHandler(checkoutRuntime);
-const administer = createCommercialAdminHandler(cfg, checkoutRuntime);
+const administer = createCommercialAdminHandler(cfg, checkoutRuntime, globalThis.fetch, logistics, launch ? {} : undefined);
 const stock = createStockHandler(cfg);
 const expire = createExpiryHandler(cfg);
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -184,7 +190,7 @@ try {
       headers: { origin: site, 'content-type': 'application/json' }, body: '{"action":"orders"}' });
     assert.equal(denied.status, 401);
   }
-  const dest = resolve(repo, notifications ? 'docs/evidencia/CP-013' : shipping ? 'docs/evidencia/CP-012' : full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
+  const dest = resolve(repo, launch ? 'docs/evidencia/CP-014' : notifications ? 'docs/evidencia/CP-013' : shipping ? 'docs/evidencia/CP-012' : full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
   if (screenshots) mkdirSync(dest, { recursive: true });
   const evidence = async (page, pageName, width, theme) => {
     assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), pageName);
@@ -259,6 +265,11 @@ try {
     await page.getByRole('button', { name: 'Cotizar pedido' }).click();
     if (carrierCheckout) await page.getByRole('radio', { name: /Paquetería simulada.*Estándar/ }).check();
     await page.getByRole('button', { name: 'Preparar pago' }).waitFor();
+    if (launch) {
+      await page.getByRole('checkbox', { name: 'Acepto los términos y las condiciones comerciales aplicables.' }).check();
+      await page.getByRole('checkbox', { name: 'Leí el aviso de privacidad.' }).check();
+      assert.equal(await page.getByRole('checkbox', { name: /Deseo recibir promociones/ }).isChecked(), false);
+    }
     await evidence(page, 'checkout', width, theme);
     const beforePreference = preferenceOrders.size;
     await page.getByRole('button', { name: 'Preparar pago' }).click();
@@ -476,6 +487,26 @@ try {
           assert.equal(await admin.getByText('buyer@example.invalid', { exact: true }).count(), 0);
           await evidence(admin, 'notificaciones-admin', width, theme);
           globalThis.console.log('PASS: Concurrent notification workers delivered each synthetic order event once to the mock and the admin read redacted history.');
+          if (launch) {
+            stage = 'launch readiness and privacy';
+            await admin.getByRole('navigation', { name: 'Navegación administrativa' }).getByRole('button', { name: 'Lanzamiento', exact: true }).click();
+            const checks = admin.getByRole('table', { name: 'Estado de preparación' });
+            await checks.getByText('Aviso de privacidad', { exact: true }).waitFor();
+            assert.equal(await checks.getByText('Verificada', { exact: true }).count(), 0);
+            await admin.getByLabel('Pedido de la solicitud').fill(last.reference);
+            await admin.getByRole('button', { name: 'Registrar solicitud' }).click();
+            await admin.getByRole('table', { name: 'Solicitudes de privacidad' }).getByRole('button', { name: last.reference }).click();
+            await admin.getByRole('button', { name: 'Confirmar identidad verificada' }).click();
+            await admin.getByRole('button', { name: 'Registrar respuesta al titular' }).click();
+            await admin.getByRole('table', { name: 'Solicitudes de privacidad' }).getByText('Atendida').waitFor();
+            await evidence(admin, 'lanzamiento-admin', width, theme);
+            const policyPage = await context.newPage();
+            await policyPage.goto(site + '/privacidad/');
+            await policyPage.getByRole('heading', { name: 'Aviso de privacidad', exact: true }).waitFor();
+            assert.match(await policyPage.locator('meta[name="robots"]').getAttribute('content'), /noindex/);
+            await evidence(policyPage, 'aviso-privacidad', width, theme);
+            await policyPage.close();
+          }
         }
       }
       lastAdmin = admin;
@@ -507,6 +538,7 @@ try {
     });
     assert.equal((await requestJson('crear-pago', draft())).status, 409);
     assert.equal((await requestJson('crear-pago', { ...draft(), email: 'invalid' })).status, 400);
+    if (launch) assert.equal((await requestJson('crear-pago', { ...draft(), policy: null })).status, 409);
     assert.equal((await adminRequest(lastAdmin, { product, delta: 3, operation: randomUUID(), reason: 'Synthetic failure fixtures' }, 'commercial-stock')).status, 200);
     const declined = draft();
     const declinedLink = await requestJson('crear-pago', declined);
@@ -566,6 +598,7 @@ try {
     (notifications ? 'delete from electroshop_private.notification_attempts where notification_id in (select id from electroshop_private.notification_outbox where order_id in (' + orderKeys + '));' +
       'delete from electroshop_private.notification_projection_retry where audit_id in (select id from electroshop_private.commercial_audit where order_id in (' + orderKeys + '));' : '') +
     [...(notifications ? ['notification_consent','notification_outbox','notification_payment_state'] : []),
+      ...(launch ? ['order_policy_acceptance','privacy_requests'] : []),
       ...(shipping ? ['shipping_attempts','shipments','shipping_orders'] : []),'payment_exceptions','payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
       .map((table) => 'delete from electroshop_private.' + table + ' where order_id in (' + orderKeys + ');').join('') +
     'delete from electroshop_private.orders where id::text in (' +

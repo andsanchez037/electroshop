@@ -1,10 +1,12 @@
 # Electro Shop — PROJECT.md (fuente de verdad para Codex)
 
-**Actualización:** 2 de diciembre de 2026 · **Estado:** CP-007 publicado en `d51227e`. CP-008 a CP-011 están revalidados localmente y la aceptación independiente sigue pendiente. Checkout comercial deshabilitado. [Matriz de aceptación](docs/CP008_011_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md) · [Continuidad comercial](docs/CP011_COMMERCIAL_CHECKPOINT.md)
+**Actualización:** 2 de diciembre de 2026 · **Estado:** CP-007 publicado en `d51227e`. CP-008 a CP-014 cuentan con validación local y queda pendiente la aceptación externa. Checkout comercial deshabilitado. [Matriz de aceptación](docs/CP012_014_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md) · [Continuidad comercial](docs/CP011_COMMERCIAL_CHECKPOINT.md)
 
 **Propósito:** preparar una tienda electrónica especializada en componentes, placas de desarrollo, herramientas y soluciones de energía. El catálogo, los precios y las existencias actuales son de referencia. El checkout conserva el modo simulado hasta la aprobación de las fases transaccionales.
 
 **Orquestación:** ChatGPT define y revisa checkpoints; **Codex implementa, prueba y documenta**. El humano autoriza decisiones de cuentas, accesos y publicación.
+
+La preparación local CP-012–014 agrega logística, notificaciones, dominio, SEO, privacidad y controles de lanzamiento sobre la base CP-011 `f8ceb45`. La producción sigue en CP-007 y el checkout real continúa apagado por defecto. [Entrega integrada](docs/CP012_014_FINAL_HANDOFF.md) · [Matriz de aceptación](docs/CP012_014_ACCEPTANCE_MATRIX.md) · [Preparación externa para CP-015](docs/ELECTROSHOP_CP015_READINESS.md)
 
 ## 0. Lectura obligatoria y decisiones vigentes
 

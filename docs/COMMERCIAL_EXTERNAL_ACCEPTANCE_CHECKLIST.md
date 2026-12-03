@@ -35,3 +35,10 @@ Fuentes oficiales: [URLs de retorno](https://www.mercadopago.com.mx/developers/e
 - [ ] Validar las fichas y derechos de imágenes, inventario físico, precios y moneda MXN por SKU. Separar productos ilustrativos y existencias de referencia.
 - [ ] Aprobar identidad y datos de contacto del comercio, aviso de privacidad, retención de datos, términos, cancelaciones, devoluciones y atención al cliente.
 - [ ] Confirmar cobertura, costos y plazos de entrega; definir horarios de recolección, responsables, caducidad, preparación, despacho y conciliación. Mantener pendientes capacidades fuera de CP-008–011 hasta autorización independiente. [Preparación externa del proyecto](../REQUISITOS_EXTERNOS.md)
+# Controles adicionales CP-012–014
+
+- [ ] Completar paquetería sandbox, recepción de una guía autorizada, reconciliación, recolección y bloqueo por reversión financiera.
+- [ ] Completar correo verificado, firma y deduplicación de eventos, alerta de fallos y recuperación. Validar Meta y consentimiento únicamente si se activa ese canal.
+- [ ] Verificar dominio, TLS, sitemap, canonicals, protección noindex de previews y rutas privadas, y enlaces de pago ya emitidos.
+- [ ] Aprobar identidad, contacto, privacidad, términos y condiciones finales. Verificar el recibo de versiones y el proceso de solicitudes de privacidad.
+- [ ] Confirmar copias restaurables, alertas, responsables, retención autorizada y reversión. [Preparación para CP-015](ELECTROSHOP_CP015_READINESS.md)

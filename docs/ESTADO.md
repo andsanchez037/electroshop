@@ -310,3 +310,9 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Correo transaccional, WhatsApp con consentimiento, cola privada, leases y conciliación de entrega. [Handoff](CP013_HANDOFF.md) · [Configuración](CP013_NOTIFICATION_SETUP.md)
 - Pasaron check, lint, 171 Vitest, seed, build, 53 pgTAP de envíos y 29 de notificaciones en ambas instalaciones, Edge y axe. Las dos auditorías npm en línea reportaron cero vulnerabilidades.
 - Resend y Meta externos permanecen BLOCKED_EXTERNAL. Las pruebas usaron transporte simulado y servicios de loopback.
+
+### 2026-12-02 — CP-014 / PASS_LOCAL
+
+- Políticas versionadas, preparación de lanzamiento, privacidad, orígenes canónicos, SEO y fichas estáticas verificadas. [Entrega](CP014_HANDOFF.md) · [Entorno](ELECTROSHOP_ENVIRONMENT_SETUP.md) · [Aceptación](CP012_014_ACCEPTANCE_MATRIX.md)
+- Pasaron check, lint, 175 Vitest, seed, build, 15 migraciones, 277 pgTAP base y 105 nuevas aserciones en cada escenario. Pasaron carreras, Edge/axe, Auth, medios simulados, auditorías npm y asesor local.
+- CP-015 preparado para revisión externa. Se conserva CP-007 publicado y el checkout comercial apagado por defecto.

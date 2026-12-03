@@ -121,3 +121,6 @@ PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_TU_CLAVE_PUBLICABLE
 - Codex en Plus y selección de modelo: https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan y https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex
 - Supabase: https://supabase.com/pricing ; https://supabase.com/docs/guides/getting-started/api-keys ; https://supabase.com/docs/guides/database/secure-data
 - Netlify: https://www.netlify.com/pricing/ ; https://docs.netlify.com/build/configure-builds/overview/
+# Continuidad externa CP-012–014
+
+El titular debe autorizar los ambientes y verificar la configuración de Skydropx, Resend y WhatsApp opcional. También debe completar identidad, soporte, textos legales, condiciones comerciales y dominio antes de solicitar la aceptación externa. El orden de responsabilidades y criterios está en [Preparación para CP-015](docs/ELECTROSHOP_CP015_READINESS.md). Los adaptadores locales conservan checkout DEMO y usan datos sintéticos.

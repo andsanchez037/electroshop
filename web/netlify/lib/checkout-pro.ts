@@ -5,6 +5,7 @@ import {
 import { createMercadoPago, paymentIdPattern, providerConfig, type Observation, type Option, type Order, type PaymentProvider } from './mercado-pago.ts';
 import { selectedShipping, shippingRuntime, type ShippingRuntime } from './shipping.ts';
 import { notificationsRuntime } from './notifications.ts';
+import { policyEvidence, policyRuntime, type PolicyRuntime } from './policy-evidence.ts';
 
 export interface PaymentRuntime {
   config: Config;
@@ -13,17 +14,20 @@ export interface PaymentRuntime {
   enabled: boolean;
   shipping?: ShippingRuntime;
   whatsapp?: boolean;
+  policies?: PolicyRuntime;
 }
 
 export function paymentRuntime(env: Env): PaymentRuntime | undefined {
   const config = configFrom(env, false);
   const settings = providerConfig(config, env);
   if (!config || !settings) return;
+  const policies = policyRuntime(env, config);
   return {
     config, webhookSecret: settings.secret, provider: createMercadoPago(config, settings),
-    enabled: env.COMMERCIAL_CHECKOUT_ENABLED === 'true',
+    enabled: env.COMMERCIAL_CHECKOUT_ENABLED === 'true' && (config.mode !== 'live' || Boolean(policies && !policies.set.fixture)),
     shipping: shippingRuntime(env, config.mode),
     whatsapp: Boolean(notificationsRuntime(env)?.whatsapp),
+    policies,
   };
 }
 
@@ -32,7 +36,7 @@ const asAttempt = (value: unknown) => record(value) as unknown as Attempt;
 
 export function createPaymentHandler(runtime: PaymentRuntime | undefined, fetcher: Fetch = fetch) {
   return (request: Request, context: Context = {}) => handle(async () => {
-    if (!runtime?.enabled) throw new Failure(503, 'commercial_disabled');
+    if (!runtime?.enabled || (runtime.config.mode === 'live' && (!runtime.policies || runtime.policies.set.fixture))) throw new Failure(503, 'commercial_disabled');
     const { config, provider } = runtime;
     post(request, config);
     await rate(config, context, 'new-payment', 15, fetcher);
@@ -49,13 +53,16 @@ export function createPaymentHandler(runtime: PaymentRuntime | undefined, fetche
     let attempt: Attempt;
     const consent = input.action === 'start' && input.whatsappConsent === true;
     if (consent && (!runtime.whatsapp || input.method === 'pickup')) throw new Failure(400, 'invalid_input');
-    if (input.action === 'start' && (input.method === 'carrier' || consent)) {
+    if (input.action === 'start' && (input.method === 'carrier' || consent || runtime.policies)) {
       const selected = input.method === 'carrier' ? await selectedShipping(config, runtime.shipping, input) : undefined;
       const request = selected?.request ?? checkoutInput(input, true);
       if (consent && 'phone' in request && typeof request.phone === 'string' && /^\d{10}$/.test(request.phone)) request.phone = '+52' + request.phone;
-      attempt = asAttempt(await rpc(config, consent ? 'checkout_notification_attempt' : 'checkout_shipping_claim', {
+      const evidence = runtime.policies ? await policyEvidence(runtime.policies, input) : undefined;
+      const endpoint = evidence ? 'checkout_policy_attempt' : consent ? 'checkout_notification_attempt' : 'checkout_shipping_claim';
+      attempt = asAttempt(await rpc(config, endpoint, {
         p_token: string(input.token, tokenPattern), p_key: string(input.key, uuid), p_request: request, p_config: config.pricing,
         p_total: integer(input.total, 1, Number.MAX_SAFE_INTEGER), p_payment_provider: provider.name, p_environment: config.mode, p_quote: selected?.quote ?? null,
+        ...(evidence ? { p_policy: evidence, p_whatsapp: consent } : {}),
       }, fetcher));
     } else {
       attempt = await claim('claim', undefined, input.action === 'start');

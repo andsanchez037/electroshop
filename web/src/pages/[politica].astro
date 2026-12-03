@@ -1,0 +1,30 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { policyKeys, policyNames, policyRoute, type PolicyName } from '../data/business';
+import { drafts } from '../data/policy-drafts';
+import { site } from '../data/site-seo';
+export function getStaticPaths() { return policyKeys.map(politica => ({ params: { politica } })); }
+const key = Astro.params.politica as PolicyName;
+const profile = site.business;
+const page = profile?.policies[key] ?? drafts[key];
+---
+<Layout title={policyNames[key]} description={`${policyNames[key]} de Electro Shop y condiciones de atención para pedidos de electrónica.`} indexable={Boolean(profile)}>
+  <div class="container section">
+    <nav class="breadcrumb" aria-label="Ruta de la página"><a href="/">Inicio</a><span aria-current="page">{policyNames[key]}</span></nav>
+    <article class="shop-panel policy-document">
+      <h1 class="page-title">{policyNames[key]}</h1>
+      {profile ? <p class="shop-fine-print">Versión {page.version}</p> :
+        <p class="notice">Borrador pendiente de aprobación. Las condiciones y los datos del responsable se confirmarán antes de iniciar ventas comerciales.</p>}
+      {profile && (key === 'privacidad' || key === 'contacto' || key === 'terminos') && <section>
+        <h2>{key === 'privacidad' ? 'Responsable del tratamiento' : 'Datos comerciales'}</h2>
+        <p>{profile.legalName} · RFC {profile.rfc}</p><p>{profile.address}</p>
+        {key === 'privacidad' ? <p><a href={`mailto:${profile.privacyEmail}`}>{profile.privacyEmail}</a></p> :
+          <p><a href={`mailto:${profile.supportEmail}`}>{profile.supportEmail}</a>{' · '}<a href={`tel:${profile.supportPhone}`}>{profile.supportPhone}</a></p>}
+      </section>}
+      {page.sections.map(section => <section><h2>{section.heading}</h2>{section.paragraphs.map(paragraph => <p>{paragraph}</p>)}</section>)}
+    </article>
+    <nav aria-label="Otras políticas" class="shop-actions policy-links">
+      {policyKeys.filter(name => name !== key).map(name => <a href={policyRoute(name)}>{policyNames[name]}</a>)}
+    </nav>
+  </div>
+</Layout>

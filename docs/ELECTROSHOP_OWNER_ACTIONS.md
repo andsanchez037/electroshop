@@ -123,3 +123,6 @@ Para compras de prueba, inicia sesión en incógnito con el comprador mexicano d
 ## 7. Autorizar producción
 
 **Obligatorio antes de activar · BLOCKED_AUTHORIZATION.** Requiere revisión independiente del paquete, aceptación de staging, aprobación operativa y una autorización explícita y separada para integración, deploy, migraciones de producción y activación. Define responsable y ventana de recuperación. Conservar el flag apagado hasta comprobar que los recursos de producción están separados, las políticas fueron aprobadas, el inventario y precios están cargados y existen monitoreo y conciliación. Solicitar credenciales productivas solo cuando corresponda a esa fase y provisionarlas directamente en la plataforma.
+# Actualización CP-012–014
+
+Para la siguiente revisión, confirma datos y políticas del negocio, entrega y logística, cuentas Resend y Skydropx, WhatsApp si se decide habilitarlo, origen canónico y plan de respaldo y reversión. Entrega evidencia independiente por ambiente y guarda secretos fuera del repositorio. [Responsables y aceptación](ELECTROSHOP_CP015_READINESS.md) · [Variables por ambiente](ELECTROSHOP_ENVIRONMENT_SETUP.md)

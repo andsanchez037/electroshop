@@ -8,6 +8,7 @@ import {
 import { addressLength, addressLimits } from '../../data/checkout-address';
 import Checkout from './Checkout';
 import { EmptyCart } from './CartContent';
+import { policyKeys, policyNames, policyRoute, type PolicySet } from '../../data/business';
 
 export function OrderLines({ items }: { items: Line[] }) {
   return <ul className="receipt-items" aria-label="Productos del pedido">{items.map(item => <li key={item.sku}>
@@ -38,6 +39,7 @@ export function actionMessage(error: unknown) {
     case 'commercial_disabled': return 'El checkout comercial está deshabilitado. El carrito se conserva.';
     case 'package_unavailable': return 'La paquetería requiere medidas verificadas para este pedido. Elige otra opción de entrega.';
     case 'shipping_provider_unavailable': return 'La consulta de la paquetería no está disponible. Prueba de nuevo o elige otra opción de entrega.';
+    case 'policies_required': return 'Revisa las condiciones y el aviso de privacidad vigentes antes de preparar el pago.';
     default: return 'No pudimos completar la consulta. Tu carrito se conserva. Intenta de nuevo.';
   }
 }
@@ -124,6 +126,8 @@ function GuestCheckout({ settings }: { settings: Settings }) {
         action: 'start', token: capability.token, key: capability.key, items, method, total: totalCents, ...details,
         ...(selectedRate ? { shippingGrant: selectedRate.grant } : {}),
         ...(settings.whatsapp && method !== 'pickup' && fields.get('whatsapp_consent') ? { whatsappConsent: true } : {}),
+        ...(settings.policies ? { policy: { versions: settings.policies.versions, terms: fields.has('terms'),
+          privacy: fields.has('privacy'), marketing: fields.has('marketing') } } : {}),
       });
       setPayment({ reference: result.reference, token: capability.token });
       requestAnimationFrame(() => paymentTitle.current?.focus());
@@ -191,6 +195,13 @@ function GuestCheckout({ settings }: { settings: Settings }) {
             onChange={() => setRateId(choice.id)} /> {choice.name} · {choice.service} · {formatCents(choice.cents)}
             {choice.days !== null && <> · {choice.days} {choice.days === 1 ? 'día estimado' : 'días estimados'}</>}</label>)}
         </fieldset> : <p className="notice">La paquetería no devolvió servicios para esta dirección. Elige otra opción de entrega.</p>)}
+        {current && settings.policies && <fieldset className="delivery-methods"><legend>Condiciones del pedido</legend>
+          {settings.policies.fixture && <p className="notice">Versiones sintéticas para pruebas locales.</p>}
+          <ul>{policyKeys.map(key => <li key={key}><a href={policyRoute(key)} target="_blank" rel="noopener noreferrer">{policyNames[key]} · versión {settings.policies?.versions[key]}</a></li>)}</ul>
+          <label><input type="checkbox" name="terms" required /> Acepto los términos y las condiciones comerciales aplicables.</label>
+          <label><input type="checkbox" name="privacy" required /> Leí el aviso de privacidad.</label>
+          <label><input type="checkbox" name="marketing" /> Deseo recibir promociones por correo electrónico (opcional).</label>
+        </fieldset>}
         <div className="shop-actions">
           <a href="/carrito" className="button secondary">Editar carrito</a>
           <button className="button" type="submit" disabled={busy || (method === 'carrier' && Boolean(current) && !selectedRate)}>
@@ -213,7 +224,7 @@ function GuestCheckout({ settings }: { settings: Settings }) {
   </>;
 }
 
-export default function CheckoutEntry() {
+export default function CheckoutEntry({ publishedVersions }: { publishedVersions?: PolicySet['versions'] } = {}) {
   const [settings, setSettings] = useState<Settings>();
   useEffect(() => {
     let active = true;
@@ -221,6 +232,9 @@ export default function CheckoutEntry() {
     return () => { active = false; };
   }, []);
   if (!settings) return <p role="status">Consultando opciones del pedido…</p>;
+  if (settings.policies && !settings.policies.fixture && !policyKeys.every(key => settings.policies?.versions[key] === publishedVersions?.[key])) {
+    return <p role="alert" className="notice">Las condiciones publicadas se están actualizando. Tu carrito se conserva. Intenta más tarde.</p>;
+  }
   if (settings.enabled) return <GuestCheckout settings={settings} />;
   return <><p className="notice checkout-notice">Simulación. No se realizará ningún cobro ni se registrará un pedido real.</p><Checkout /></>;
 }

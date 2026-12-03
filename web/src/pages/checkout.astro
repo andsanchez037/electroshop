@@ -1,11 +1,15 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import CheckoutEntry from '../components/cart/GuestCheckout';
+import { policyKeys, type PolicySet } from '../data/business';
+import { site } from '../data/site-seo';
+const business = site.business;
+const versions = business && Object.fromEntries(policyKeys.map(key => [key, business.policies[key].version])) as PolicySet['versions'] | undefined;
 ---
 <Layout title="Finalizar pedido" description="Revisa tu selección y las opciones de pedido.">
   <section class="container section shop-page">
     <h1 class="page-title shop-title">Finalizar pedido</h1>
-    <CheckoutEntry client:only="react"><p slot="fallback" role="status">Cargando el pedido…</p></CheckoutEntry>
+    <CheckoutEntry client:only="react" publishedVersions={versions}><p slot="fallback" role="status">Cargando el pedido…</p></CheckoutEntry>
     <noscript><p class="notice">Activa JavaScript para revisar el pedido.</p></noscript>
   </section>
 </Layout>

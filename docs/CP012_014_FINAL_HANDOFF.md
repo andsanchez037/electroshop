@@ -1,0 +1,11 @@
+# Entrega integrada CP-012–014
+
+Base aceptada `f8ceb456786041f73783430462f3b6dcb852d7b5`, rama de trabajo `cp-012-014-launch-preparation`. La rama conserva tres commits dedicados. El paquete de revisión incluye identificadores finales, parches, fuentes, evidencia de validación, capturas sintéticas y manifiesto SHA-256. La producción permanece en CP-007. El checkout está deshabilitado por defecto.
+
+- CP-012 registra entrega manual, recolección, paquetería, cotización vinculada al total, intento duradero, guía privada y conciliación. El servidor confirma pago y asignación antes de autorizar una operación física. [Entrega](CP012_HANDOFF.md)
+- CP-013 registra eventos de pedido, pago y entrega en una cola privada. Los workers usan leases y distinguen aceptación y entrega verificada. El correo es el canal principal y WhatsApp se mantiene opcional con consentimiento. [Entrega](CP013_HANDOFF.md)
+- CP-014 integra origen, SEO, políticas versionadas, recibos de checkout y preparación administrativa. Incluye procedimientos de datos, criterios de retención autorizada y alcance de las operaciones pendientes. [Entrega](CP014_HANDOFF.md)
+
+Para reproducir, ejecuta desde `web/` `npm.cmd run check`, `npm.cmd run lint`, `npm.cmd run test`, `npm.cmd run seed:check`, `npm.cmd run test:db` y `npm.cmd run build`. El runner `node scripts/test-commercial-migrations.mjs` aplica 15 migraciones sobre dos bases desechables y verifica los datos de CP-011 y las aserciones de cada checkpoint nuevo. `node scripts/test-launch-build.mjs` cubre el índice y los diseños de políticas. Ejecuta `node scripts/test-checkout-browser.mjs --admin --shipping --notifications --launch` en el stack aislado descrito en el handoff CP-012. [Matriz](CP012_014_ACCEPTANCE_MATRIX.md)
+
+La cotización automática de paquetería usa perfiles de una unidad. Los demás paquetes se cotizan en administración con medidas verificadas. Los estados de tracking se refrescan con una acción autorizada. Una respuesta incierta en paquetería o mensajería conserva el historial para conciliar. La vigencia real de tarifas, respuestas de proveedores y guías alojadas depende de las pruebas externas. [Preparación del operador](ELECTROSHOP_CP015_READINESS.md) · [Variables](ELECTROSHOP_ENVIRONMENT_SETUP.md)

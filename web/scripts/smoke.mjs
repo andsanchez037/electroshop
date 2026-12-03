@@ -192,7 +192,7 @@ async function exerciseReleaseRoutes(page, localSupabase) {
         assert.ok(await page.locator('meta[name="description"]').getAttribute('content'));
         assert.ok(await page.locator('meta[property="og:title"]').getAttribute('content'));
         assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'), '/favicon.svg');
-        assert.equal(await page.locator('meta[name="robots"][content*="noindex"]').count(), Number(noIndex));
+        assert.equal(await page.locator('meta[name="robots"][content*="noindex"]').count(), 1, 'El build local requiere noindex en ' + route);
         assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), route);
         assert.equal(await page.getByRole('button', { name: 'Confirmar simulación' }).count(), 0);
         assert.equal(await page.getByRole('button', { name: 'Nuevo producto' }).count(), 0);

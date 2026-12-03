@@ -4,12 +4,14 @@ import { type AdminCategory, type AdminProduct, type ProductDraft } from '../../
 import { formatPrice, normalize } from '../../data/catalog';
 import CommercialWorkspace, { type Module } from './CommercialWorkspace';
 import NotificationWorkspace from './NotificationWorkspace';
+import LaunchWorkspace from './LaunchWorkspace';
 import ProductForm from './ProductForm';
 import ProductMediaEditor from './ProductMediaEditor';
 
-const modules: readonly [Module | 'products' | 'notifications', string][] = [
+type AdminModule = Module | 'products' | 'notifications' | 'launch';
+const modules: readonly [AdminModule, string][] = [
   ['overview', 'Resumen'], ['products', 'Productos'], ['inventory', 'Inventario'], ['orders', 'Pedidos'], ['shipments', 'Envíos'], ['payments', 'Pagos'],
-  ['notifications', 'Notificaciones'], ['customers', 'Clientes'],
+  ['notifications', 'Notificaciones'], ['customers', 'Clientes'], ['launch', 'Lanzamiento'],
 ];
 type Access = 'checking' | 'login' | 'denied' | 'admin' | 'error';
 const message = (error: unknown) => error instanceof AdminOperationError || error instanceof AdminAccessError ? error.message : 'No se pudo completar la operación. Comprueba tu conexión e inténtalo de nuevo.';
@@ -18,7 +20,7 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
   const [gateway, setGateway] = useState<AdminGateway | null>(supplied ?? null);
   const [session, setSession] = useState<AdminSession | null>();
   const [access, setAccess] = useState<Access>('checking');
-  const [module, setModule] = useState<Module | 'products' | 'notifications'>('products');
+  const [module, setModule] = useState<AdminModule>('products');
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
@@ -91,9 +93,15 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
       if (epoch.current === current) { ++epoch.current; clearPrivate(); setAccess('denied'); setError('El permiso dejó de estar disponible. Verifica tu sesión.'); }
     };
     const visible = () => { if (document.visibilityState === 'visible') void recheck(); };
+    const focused = () => { void recheck(); };
     const timer = window.setInterval(() => void recheck(), 30000);
-    window.addEventListener('focus', visible);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', visible); };
+    window.addEventListener('focus', focused);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', focused);
+      document.removeEventListener('visibilitychange', visible);
+    };
   }, [gateway, access, clearPrivate]);
 
   useEffect(() => { if (editor) heading.current?.focus(); if (deleting) deleteCancel.current?.focus(); }, [editor, deleting]);
@@ -160,7 +168,9 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
     {access === 'error' && <section className="admin-panel"><h2>No pudimos verificar la administración</h2><p>El listado permanece cerrado hasta comprobar sesión y permisos.</p><button className="button secondary" onClick={retry}>Reintentar acceso</button></section>}
     {access === 'admin' && module === 'notifications' && gateway?.manageCommerce &&
       <NotificationWorkspace request={gateway.manageCommerce} deny={denyCommerce} />}
-    {access === 'admin' && module !== 'products' && module !== 'notifications' && gateway?.manageCommerce &&
+    {access === 'admin' && module === 'launch' && gateway?.manageCommerce &&
+      <LaunchWorkspace request={gateway.manageCommerce} deny={denyCommerce} />}
+    {access === 'admin' && module !== 'products' && module !== 'notifications' && module !== 'launch' && gateway?.manageCommerce &&
       <CommercialWorkspace key={module} module={module} request={gateway.manageCommerce} deny={denyCommerce} />}
     {access === 'admin' && module === 'products' && <>
       <h2 id="admin-catalog">Productos del catálogo</h2>

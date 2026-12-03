@@ -1,5 +1,6 @@
 import { addressLength, addressLimits } from '../../src/data/checkout-address.ts';
 import { quoteShipping, type ShippingRuntime } from './shipping.ts';
+import { trustedOrigin, type PolicySet } from '../../src/data/business.ts';
 
 export type Env = Record<string, string | undefined>;
 export interface Context { ip?: string }
@@ -28,23 +29,12 @@ export interface Config {
   pricing: { pickup: boolean; delivery_cents?: number; reservation_minutes: number };
 }
 
-function baseUrl(value: string | undefined, local: boolean): string | undefined {
-  try {
-    const url = new URL(value ?? '');
-    if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return;
-    const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
-    if (local ? loopback && ['http:', 'https:'].includes(url.protocol) : url.protocol === 'https:' && !loopback) {
-      return url.origin;
-    }
-  } catch { return; }
-}
-
 export function configFrom(env: Env, requireEnabled = true): Config | undefined {
   const mode = env.COMMERCIAL_CHECKOUT_MODE;
   if ((requireEnabled && env.COMMERCIAL_CHECKOUT_ENABLED !== 'true') || (mode !== 'local' && mode !== 'test' && mode !== 'live')) return;
   if (mode === 'live' && env.COMMERCE_LIVE_CONFIRMED !== 'true') return;
-  const origin = baseUrl(env.APP_BASE_URL, mode === 'local');
-  const db = baseUrl(env.COMMERCE_SUPABASE_URL, mode === 'local');
+  const origin = trustedOrigin(env.APP_BASE_URL, mode === 'local' ? 'local' : 'external');
+  const db = trustedOrigin(env.COMMERCE_SUPABASE_URL, mode === 'local' ? 'local' : 'external');
   const publicKey = env.COMMERCE_SUPABASE_PUBLISHABLE_KEY;
   const serverKey = env.COMMERCE_SUPABASE_SERVER_KEY;
   const rateSecret = env.COMMERCE_RATE_SECRET;
@@ -219,7 +209,8 @@ export async function actor(request: Request, config: Config, fetcher: Fetch): P
   return id;
 }
 
-export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch = fetch, enabled = true, shipping?: ShippingRuntime, whatsapp = false) {
+export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch = fetch, requested = true, shipping?: ShippingRuntime, whatsapp = false, policies?: PolicySet) {
+  const enabled = requested && (config?.mode !== 'live' || Boolean(policies && !policies.fixture));
   return (request: Request, context: Context = {}) => handle(async () => {
     if (!config) {
       if (request.method === 'GET') return jsonResponse({ enabled: false });
@@ -229,6 +220,7 @@ export function createCheckoutHandler(config: Config | undefined, fetcher: Fetch
       enabled, simulatedProvider: config.mode !== 'live', pickup: config.pricing.pickup, manual: config.pricing.delivery_cents !== undefined,
       ...(shipping ? { carrier: true } : {}),
       ...(whatsapp ? { whatsapp: true } : {}),
+      ...(policies ? { policies } : {}),
     });
     post(request, config);
 

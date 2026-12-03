@@ -1,10 +1,11 @@
 import {
   actor, body, Failure, field, handle, integer, jsonResponse, post, rate, record, rpc, string, uuid,
-  type Config, type Context, type Fetch, type Json,
+  type Config, type Context, type Env, type Fetch, type Json,
 } from './commerce.ts';
 import { normalizedObservation, type PaymentRuntime } from './checkout-pro.ts';
 import { paymentIdPattern, referencePattern } from './mercado-pago.ts';
 import { adminShippingRates, adminShippingSelection, evidencePayload, type ShippingClaim, type ShippingRuntime } from './shipping.ts';
+import { launchReadiness, retentionDays } from './launch-readiness.ts';
 
 const reads = new Set(['overview', 'orders', 'detail', 'inventory', 'movements', 'payments', 'customers']);
 const writes = new Set(['prepare', 'ready_dispatch', 'cancel', 'flag_review', 'note', 'refund_request', 'reconcile']);
@@ -45,7 +46,7 @@ function readParams(action: string, input: Json): Json {
   return params;
 }
 
-export function createCommercialAdminHandler(config: Config | undefined, payment: PaymentRuntime | undefined, fetcher: Fetch = fetch, shipping = payment?.shipping) {
+export function createCommercialAdminHandler(config: Config | undefined, payment: PaymentRuntime | undefined, fetcher: Fetch = fetch, shipping = payment?.shipping, env: Env = {}) {
   return (request: Request, context: Context = {}) => handle(async () => {
     if (!config) throw new Failure(503, 'commercial_admin_not_configured');
     post(request, config);
@@ -54,6 +55,25 @@ export function createCommercialAdminHandler(config: Config | undefined, payment
     const shippingAction = action === 'shipments' || action.startsWith('shipping_') || action.startsWith('carrier_');
     await rate(config, context, shippingAction ? 'shipping-admin' : 'commercial-admin', shippingAction ? 60 : 90, fetcher);
     const id = await actor(request, config, fetcher);
+    if (action === 'launch_readiness') {
+      const result = await rpc(config, 'commercial_launch_readiness', { p_actor: id }, fetcher);
+      return jsonResponse({ result: launchReadiness(result, env, config, payment, shipping) });
+    }
+    if (action.startsWith('privacy_')) {
+      const task = action.slice('privacy_'.length);
+      let data: Json;
+      if (task === 'list' || task === 'receive') data = {
+        reference: input.reference ? string(input.reference, referencePattern) : null,
+        kind: task === 'receive' ? string(input.kind, /^(access|rectification|cancellation|opposition|retention)$/) : null,
+        offset: input.offset == null ? 0 : integer(input.offset, 0, 20000),
+      };
+      else if (['verify', 'decline', 'resolve', 'erase', 'revoke_optional'].includes(task)) data = { id: string(input.id, uuid) };
+      else throw new Failure(400, 'invalid_input');
+      if (task === 'erase' && input.reviewed !== 'yes') throw new Failure(400, 'invalid_input');
+      return jsonResponse({ result: await rpc(config, 'commercial_privacy', {
+        p_actor: id, p_action: task, p_data: data, p_retention_days: retentionDays(env),
+      }, fetcher) });
+    }
     if (action.startsWith('notification_')) {
       const task = action.slice('notification_'.length);
       const params = task === 'list' ? {

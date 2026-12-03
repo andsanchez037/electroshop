@@ -35,6 +35,7 @@ const correction = '20261201145926_commercial_review_corrections.sql';
 const accepted = '20261202055758_checkout_exception_merchant_guard.sql';
 const shippingTests = new URL('../../supabase/tests/database/shipping_manual.test.sql', import.meta.url);
 const notificationTests = new URL('../../supabase/tests/database/notifications.test.sql', import.meta.url);
+const privacyTests = new URL('../../supabase/tests/database/privacy_launch.test.sql', import.meta.url);
 assert.ok(files.includes(correction));
 const run = randomBytes(6).toString('hex');
 const product = randomUUID();
@@ -129,11 +130,15 @@ for (const mode of ['fresh', 'upgrade']) {
     if (mode === 'fresh') {
       sql(db, seed, 'Reference catalog');
       assert.equal(sql(db, 'select count(*) from public.products; select count(*) from public.categories;', 'Verify catalog seed'), '16\n4');
-      const tests = new URL('../../supabase/tests/database/commercial_corrections.test.sql', import.meta.url);
-      assert.ok(completeTap(sql(db, readFileSync(tests, 'utf8'), 'Clean schema pgTAP'), 72));
+      for (const [file, count] of [['catalog_rls',53],['admin_access',16],['commercial_catalog',27],['commercial_orders',37],
+        ['checkout_pro',28],['commercial_admin',44],['commercial_corrections',72]]) {
+        const tests = new URL('../../supabase/tests/database/' + file + '.test.sql', import.meta.url);
+        const tap = sql(db, readFileSync(tests, 'utf8'), 'Clean schema pgTAP ' + file);
+        assert.ok(completeTap(tap, count), file + ' ' + tap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
+      }
       reserve(db, 2);
       await race(db);
-      globalThis.console.log('PASS: ' + files.length + ' migrations from an empty application schema; seed 16/4; pgTAP 72/72; concurrent payment race and deduplication.');
+      globalThis.console.log('PASS: ' + files.length + ' migrations from an empty application schema; seed 16/4; pgTAP baseline 277/277; concurrent payment race and deduplication.');
     } else {
       assert.ok(legacyTracking);
       const { shipping, ...tracking } = JSON.parse(sql(db, 'select ' + guest(2), 'Verify tracking after shipping migration'));
@@ -153,6 +158,9 @@ for (const mode of ['fresh', 'upgrade']) {
     const notificationTap = sql(db, readFileSync(notificationTests, 'utf8'), 'Notifications pgTAP (' + mode + ')');
     assert.ok(completeTap(notificationTap, 29), notificationTap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
     globalThis.console.log('PASS: notifications pgTAP 29/29 (' + mode + ').');
+    const privacyTap = sql(db, readFileSync(privacyTests, 'utf8'), 'Privacy pgTAP (' + mode + ')');
+    assert.ok(completeTap(privacyTap, 23), privacyTap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
+    globalThis.console.log('PASS: privacy pgTAP 23/23 (' + mode + ').');
   } finally {
     sql('postgres', 'drop database ' + db + ' with (force);', 'Remove isolated test database');
   }
