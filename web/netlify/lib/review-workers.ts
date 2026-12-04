@@ -1,7 +1,7 @@
 import { configFrom, Failure, handle, jsonResponse, post, record, rpc, string, uuid, type Config, type Env, type Fetch } from './commerce.ts';
 import { verifyToken } from './notifications.ts';
 import { configuredShippingProvider, evidencePayload } from './shipping.ts';
-import { ShippingRateLimited } from './shipping-provider.ts';
+import { ShippingRateLimited, type ShippingProvider } from './shipping-provider.ts';
 import { publicSite } from '../../src/data/business.ts';
 
 type WorkerSecret = 'SHIPPING_TRACKING_WORKER_SECRET' | 'CATALOG_REFRESH_SECRET';
@@ -23,7 +23,7 @@ function deadline(fetcher: Fetch, signal: AbortSignal): Fetch {
   return (input, init) => fetcher(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal });
 }
 
-export function shippingTrackingHandler(env: Env, fetcher: Fetch = fetch) {
+export function shippingTrackingHandler(env: Env, fetcher: Fetch = fetch, localProvider?: ShippingProvider) {
   const config = configFrom(env, false);
   const secret = workerSecret(env, 'SHIPPING_TRACKING_WORKER_SECRET');
   return (request: Request) => handle(async () => {
@@ -31,7 +31,8 @@ export function shippingTrackingHandler(env: Env, fetcher: Fetch = fetch) {
     await authorize(request, config, secret);
     const timer = AbortSignal.timeout(18_000);
     const transport = deadline(fetcher, timer);
-    const provider = configuredShippingProvider(env, config.mode, deadline(fetcher, AbortSignal.any([timer, AbortSignal.timeout(11_000)])));
+    const provider = config.mode === 'local' && localProvider?.name === 'mock' ? localProvider
+      : configuredShippingProvider(env, config.mode, deadline(fetcher, AbortSignal.any([timer, AbortSignal.timeout(11_000)])));
     if (!provider) throw new Failure(503, 'tracking_worker_unavailable');
     const operation = crypto.randomUUID();
     const job = (action: string, order?: string, data?: ReturnType<typeof evidencePayload>, delay?: number) =>

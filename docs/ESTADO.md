@@ -328,3 +328,8 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Huella de origen para cotizaciones y envíos, recotización de pedidos históricos y coordinación de consultas manuales y automáticas. [Correcciones](CP015_LOGISTICS_CORRECTIONS.md) · [Matriz](CP015_ACCEPTANCE_MATRIX.md)
 - Pasaron check, lint, 182 Vitest, build, 17 migraciones, 277 pgTAP base y 101 de envíos, 29 de notificaciones, 40 de privacidad y 10 de catálogo en limpio y actualización. Pasaron las carreras de pago e inventario y los recorridos Edge con proveedores simulados.
 - El checkout comercial y los proveedores externos permanecen sin activar. La aceptación alojada sigue pendiente.
+
+### 2026-12-04 — CP-015 / Carrera integrada R-10 / PASS_LOCAL
+
+- Edge y Supabase local validaron la carrera entre el worker y la consulta administrativa en ambos órdenes, con una sola consulta por intento, espera compartida tras 429, pago conservado y eventos sin duplicados. [Matriz](CP015_ACCEPTANCE_MATRIX.md)
+- Pasaron TypeScript, lint y tres pruebas Vitest del worker. El recorrido integrado usó paquetería simulada y la opción `--tracking-race`. Staging alojado permanece pendiente de acceso y autorización específica.

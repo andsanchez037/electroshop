@@ -20,7 +20,7 @@ import { createNotificationWorker, notificationsRuntime } from '../netlify/lib/n
 import { policyRuntime } from '../netlify/lib/policy-evidence.ts';
 import { recoveryRuntime, trackingRecoveryHandler, trackingRecoveryWorker } from '../netlify/lib/tracking-recovery.ts';
 import { shippingTrackingHandler } from '../netlify/lib/review-workers.ts';
-import { ShipmentRejected } from '../netlify/lib/shipping-provider.ts';
+import { ShipmentRejected, ShippingRateLimited } from '../netlify/lib/shipping-provider.ts';
 
 const root = fileURLToPath(new globalThis.URL('../', import.meta.url));
 const repo = resolve(root, '..');
@@ -29,10 +29,11 @@ const shipping = flags.has('--shipping');
 const notifications = flags.has('--notifications');
 const launch = flags.has('--launch');
 const corrections = flags.has('--corrections');
+const trackingRace = flags.has('--tracking-race');
 const full = flags.has('--admin');
 const screenshots = !flags.has('--no-screenshots');
-assert.ok([...flags].every(flag => ['--admin','--shipping','--notifications','--launch','--corrections','--no-screenshots'].includes(flag))
-  && (!shipping || full) && (!notifications || shipping) && (!launch || notifications) && (!corrections || launch));
+assert.ok([...flags].every(flag => ['--admin','--shipping','--notifications','--launch','--corrections','--tracking-race','--no-screenshots'].includes(flag))
+  && (!shipping || full) && (!notifications || shipping) && (!launch || notifications) && (!corrections || launch) && (!trackingRace || corrections));
 const project = shipping ? 'electroshop-cp012-qa' : 'electroshop-local';
 const workdir = shipping ? resolve(root, 'node_modules/.cache', project) : repo;
 const container = 'supabase_db_' + project;
@@ -85,10 +86,12 @@ const shippingEnv = { SHIPPING_ENABLED: 'true', SHIPPING_ENVIRONMENT: 'local', S
 };
 const logistics = shipping ? shippingRuntime(shippingEnv, cfg.mode) : undefined;
 let createCalls = 0;
+let lookupControl;
 if (corrections) {
   const create = logistics.provider.create;
   const lookup = logistics.provider.lookup;
   logistics.provider.lookup = async (...args) => {
+    if (lookupControl) return lookupControl(...args);
     await new Promise(done => globalThis.setTimeout(done, 250));
     return lookup(...args);
   };
@@ -153,7 +156,8 @@ if (recovery) recovery.send = async (_id, _recipient, link) => { recoveryLink = 
 const recoveryRequest = corrections ? trackingRecoveryHandler(recovery) : undefined;
 const recoveryMail = corrections ? trackingRecoveryWorker(recovery) : undefined;
 const trackingWorker = corrections ? shippingTrackingHandler({ ...commerceEnv, ...shippingEnv,
-  SHIPPING_TRACKING_WORKER_ENABLED: 'true', SHIPPING_TRACKING_WORKER_SECRET: trackingSecret }) : undefined;
+  SHIPPING_TRACKING_WORKER_ENABLED: 'true', SHIPPING_TRACKING_WORKER_SECRET: trackingSecret }, globalThis.fetch,
+  trackingRace ? logistics.provider : undefined) : undefined;
 const pay = createPaymentHandler(checkoutRuntime);
 const webhook = createWebhookHandler(checkoutRuntime);
 const administer = createCommercialAdminHandler(cfg, checkoutRuntime, globalThis.fetch, logistics, launch ? {} : undefined);
@@ -512,6 +516,61 @@ try {
             stage = 'protected active shipment tracking worker';
             const poll = (secret) => requestJson('shipping-tracking-worker', {}, 'Bearer ' + secret);
             assert.equal((await poll('invalid')).status, 401);
+            if (trackingRace) {
+              stage = 'worker and administrator tracking race';
+              const ref = last.reference;
+              const due = () => sql("update electroshop_private.shipping_tracking_gate set operation=null,available_at=clock_timestamp()-interval '1 second' where environment='local';" +
+                "update electroshop_private.shipments set tracking_next_at=clock_timestamp()-interval '1 second',tracking_lease=null,tracking_lease_until=null " +
+                "where order_id=(select id from electroshop_private.orders where reference='" + ref + "');");
+              const state = () => sql("select o.payment_state||':'||s.status||':'||(select count(*) from electroshop_private.commercial_audit a " +
+                "where a.order_id=o.id and a.action='shipping_tracking_refresh') from electroshop_private.orders o " +
+                "join electroshop_private.shipments s on s.order_id=o.id where o.reference='" + ref + "';");
+              const refresh = () => adminRequest(admin, { action: 'carrier_refresh', reference: ref, operation: randomUUID() });
+              const worker = async () => { const response = await poll(trackingSecret); return { status: response.status, body: await response.json() }; };
+              for (const winner of ['worker', 'admin']) {
+                due();
+                let start;
+                const started = new Promise(resolve => { start = resolve; });
+                let unblock;
+                const wait = new Promise(resolve => { unblock = resolve; });
+                let calls = 0;
+                lookupControl = async id => {
+                  calls++;
+                  start();
+                  await wait;
+                  return { id, tracking: 'QA-' + id.slice(0, 8).toUpperCase(), label: 'mock', status: 'in_transit', observed: new Date().toISOString() };
+                };
+                const first = winner === 'worker' ? worker() : refresh();
+                await Promise.race([started, new Promise((_, reject) => globalThis.setTimeout(() => reject(new Error('Provider lookup was not entered')), 10000))]);
+                const second = await (winner === 'worker' ? refresh() : worker());
+                assert.equal(second.status, winner === 'worker' ? 429 : 200);
+                if (winner === 'admin') assert.equal(second.body.processed, 0);
+                assert.equal(calls, 1);
+                unblock();
+                const completed = await first;
+                assert.equal(completed.status, 200);
+                if (winner === 'worker') assert.equal(completed.body.processed, 1);
+                assert.equal(calls, 1);
+                assert.equal(state(), 'approved:in_transit:1');
+              }
+              for (const winner of ['worker', 'admin']) {
+                due();
+                let calls = 0;
+                lookupControl = async () => { calls++; throw new ShippingRateLimited(480); };
+                const limited = await (winner === 'worker' ? worker() : refresh());
+                assert.equal(limited.status, winner === 'worker' ? 200 : 429);
+                if (winner === 'worker') assert.equal(limited.body.deferred, 1);
+                const other = await (winner === 'worker' ? refresh() : worker());
+                assert.equal(other.status, winner === 'worker' ? 429 : 200);
+                if (winner === 'admin') assert.equal(other.body.processed, 0);
+                assert.equal(calls, 1);
+                assert.equal(sql("select available_at>clock_timestamp()+interval '470 seconds' from electroshop_private.shipping_tracking_gate where environment='local';"), 't');
+                assert.equal(state(), 'approved:in_transit:1');
+              }
+              lookupControl = undefined;
+              due();
+              globalThis.console.log('PASS: Worker and administrator compete for a single lookup in both acquisition orders; both 429 paths share Retry-After and preserve payment and event deduplication.');
+            }
             const results = await Promise.all([poll(trackingSecret), poll(trackingSecret)].map(async pending => {
               const response = await pending;
               assert.equal(response.status, 200);
