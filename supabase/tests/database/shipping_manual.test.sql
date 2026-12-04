@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(85);
+select plan(101);
 
 insert into auth.users(id,aud,role) values ('f1111111-1111-4111-8111-111111111111','authenticated','authenticated');
 insert into public.admin_users(user_id) values ('f1111111-1111-4111-8111-111111111111');
@@ -42,7 +42,7 @@ create function pg_temp.shipping(i integer, operation text, operation_id integer
   select public.commercial_shipping_manual(pg_temp.admin_id(),pg_temp.snapshot(i)->>'reference',operation,pg_temp.op(operation_id),payload)
 $$;
 create function pg_temp.carrier_quote(i integer, expired boolean default false) returns jsonb language sql as $$
-  select jsonb_build_object('id',pg_temp.op(800+i),'environment','local','provider','mock','carrier','mock','name','Simulado',
+  select jsonb_build_object('id',pg_temp.op(800+i),'origin_hash',repeat('a',64),'environment','local','provider','mock','carrier','mock','name','Simulado',
     'service','Estándar','cents',25,'days',3,'profile','{"weight":0.1,"length":10,"width":9,"height":8}'::jsonb,
     'expires',extract(epoch from clock_timestamp())::bigint+case when expired then -120 else 600 end,
     'provider_expires',extract(epoch from clock_timestamp())::bigint+3600)
@@ -59,7 +59,8 @@ begin
     'http://127.0.0.1/pedido/')#>>'{order,reference}';
 end $$;
 create function pg_temp.carrier(i integer, action text, operation uuid, data jsonb default '{}') returns jsonb language sql as $$
-  select public.commercial_shipping_provider(pg_temp.admin_id(),pg_temp.snapshot(i)->>'reference',action,operation,data)
+  select public.commercial_shipping_provider(pg_temp.admin_id(),pg_temp.snapshot(i)->>'reference',action,operation,
+    case when action='claim' then data||jsonb_build_object('origin_hash',repeat('a',64)) else data end)
 $$;
 create function pg_temp.evidence(i integer, event text default 'delivered', minutes integer default 0) returns jsonb language sql as $$
   select jsonb_build_object('id',pg_temp.op(900+i),'rate',pg_temp.op(800+i),'tracking','CP12-PROVIDER-'||i,'label_available',true,
@@ -101,6 +102,9 @@ select is(pg_temp.snapshot(3)->>'shipping_service','Estándar','Private tracking
 select throws_ok($$select pg_temp.carrier(3,'claim',pg_temp.op(401))$$,'P0102',null::text,'Unpaid order cannot buy a label');
 select is(pg_temp.observe(3,'qa12-carrier-approved','approved'),'recorded','Carrier order paid');
 select is(pg_temp.prepare(3),'ready_for_dispatch','Carrier order prepared');
+select throws_ok($$select public.commercial_shipping_provider(pg_temp.admin_id(),pg_temp.snapshot(3)->>'reference','claim',pg_temp.op(400),
+  jsonb_build_object('origin_hash',repeat('b',64)))$$,'P0101',null::text,'Changed sender cannot create a shipment');
+select is(pg_temp.snapshot(3)->>'total_cents','150','Changed sender cannot alter the paid total');
 select throws_ok($$select pg_temp.shipping(3,'register',403)$$,'P0003',null::text,'Manual path cannot bypass carrier attempt');
 select is(pg_temp.carrier(3,'claim',pg_temp.op(401))->>'send','true','Only first claim authorizes provider request');
 select is(pg_temp.carrier(3,'claim',pg_temp.op(402))->>'send','false','Duplicate claim cannot authorize second purchase');
@@ -145,6 +149,27 @@ select is(pg_temp.carrier(6,'claim',pg_temp.op(603))->>'send','true','Only a fre
 select throws_ok($$select pg_temp.carrier(6,'complete',pg_temp.op(601),pg_temp.evidence(6))$$,'23505',null::text,'An archived operation cannot record late evidence');
 select is(pg_temp.carrier(6,'complete',pg_temp.op(603),pg_temp.evidence(9))->>'status','recorded','New attempt can complete');
 select is(pg_temp.shipping(6,'dispatch',604)->>'status','dispatched','New attempt can dispatch');
+select is(public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(610),'claim',null,null),
+  'true'::jsonb,'Manual tracking claims shared provider gate');
+select is(public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(611),'claim',null,null),
+  'false'::jsonb,'Second manual tracking cannot overlap');
+select is(public.shipping_tracking_job('claim','local',pg_temp.op(612),null,null,null),null,'Worker cannot overlap a manual lease');
+select is(public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(611),'release',480,null),
+  'false'::jsonb,'Stale owner cannot release current lease');
+select is(public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(610),'release',480,null),
+  'true'::jsonb,'Manual 429 records provider cooldown');
+select is(public.shipping_tracking_job('claim','local',pg_temp.op(612),null,null,null),null,'Worker respects manual Retry-After');
+reset role;
+update electroshop_private.shipping_tracking_gate set available_at=clock_timestamp()-interval '1 second' where environment='local';
+set local role service_role;
+select is(public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(611),'claim',null,null),
+  'true'::jsonb,'Expired lease can be recovered');
+select is(public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(610),'complete',null,pg_temp.evidence(9)),
+  'false'::jsonb,'Expired owner cannot apply tracking');
+select is(public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(611),'release',null,null),
+  'true'::jsonb,'Current owner releases gate');
+reset role;
+update electroshop_private.shipping_tracking_gate set available_at=clock_timestamp()-interval '1 second' where environment='local';
 select is(public.shipping_tracking_job('claim','test',pg_temp.op(605),null,null,null),null,'Worker does not claim a different environment');
 select is(public.shipping_tracking_job('claim','local',pg_temp.op(605),null,null,null)->>'provider_id',pg_temp.op(909)::text,'Worker claims canonical provider ID');
 select is(public.shipping_tracking_job('claim','local',pg_temp.op(606),null,null,null),null,'Same provider environment has only one worker lease');
@@ -159,6 +184,10 @@ select is((select count(*)::integer from electroshop_private.commercial_audit wh
   and order_id=(select order_id from electroshop_private.shipping_attempts where operation=pg_temp.op(603))),1,'Repeated tracking produces no duplicate event');
 select ok(pg_temp.place_carrier(7,7) ~ '^ES-' and pg_temp.observe(7,'qa-release-two-approved','approved')='recorded','Second recovery fixture paid');
 select is(pg_temp.prepare(7),'ready_for_dispatch','Second recovery fixture prepared');
+update electroshop_private.shipping_orders set origin_hash=null where order_id=(select id from electroshop_private.orders where reference=pg_temp.snapshot(7)->>'reference');
+select throws_ok($$select pg_temp.carrier(7,'claim',pg_temp.op(607))$$,'P0101',null::text,'Historical order requires an explicit new quote');
+select is(pg_temp.carrier(7,'select_rate',pg_temp.op(608),pg_temp.carrier_quote(10))->>'status','selected','Authorized administrator can requote historical order');
+select is(pg_temp.snapshot(7)->>'total_cents','150','Historical requotation preserves the paid total');
 select is(pg_temp.carrier(7,'claim',pg_temp.op(607))->>'send','true','Second recovery fixture attempts shipping');
 select is(pg_temp.carrier(7,'failed',pg_temp.op(607),'{"rejection":"unauthenticated"}')->>'status','rejected','Provider authorization denial is recorded');
 select is(pg_temp.observe(7,'qa-release-chargeback','charged_back'),'recorded','Authoritative chargeback is recorded');
@@ -167,6 +196,12 @@ delete from public.admin_users where user_id=pg_temp.admin_id();
 set local role service_role;
 select throws_ok($$select pg_temp.shipping(1,'read',305)$$,'42501',null::text,'Revoked administrator is denied');
 select throws_ok($$select pg_temp.carrier(7,'release',pg_temp.op(607))$$,'42501',null::text,'Revoked administrator cannot archive a rejected attempt');
+select throws_ok($$select public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(611),'claim',null,null)$$,
+  '42501',null::text,'Revoked administrator cannot claim the tracking gate');
+reset role;
+set local role anon;
+select throws_ok($$select public.shipping_tracking_manual_gate(pg_temp.admin_id(),pg_temp.snapshot(6)->>'reference','local',pg_temp.op(611),'claim',null,null)$$,
+  '42501',null::text,'Anonymous caller cannot access the tracking gate');
 reset role;
 select * from finish();
 rollback;

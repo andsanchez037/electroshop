@@ -7,6 +7,7 @@ export interface ShippingRate { id: string; carrier: string; name: string; servi
 export interface ShipmentEvidence { id: string; rate?: string; tracking?: string; label?: string; status?: string; observed?: string }
 export interface ShippingProvider {
   name: 'mock' | 'skydropx';
+  originEvidence?: string;
   quote(destination: Geography, parcel: Parcel): Promise<ShippingRate[]>;
   create(rate: ShippingRate, profile: PackageProfile, contact: Json, address: Json): Promise<ShipmentEvidence>;
   lookup(id: string): Promise<ShipmentEvidence>;
@@ -14,6 +15,12 @@ export interface ShippingProvider {
 }
 
 const providerError = () => new Failure(503, 'shipping_provider_unavailable');
+function rateLimit(response: Response) {
+  if (response.status !== 429) return;
+  const header = response.headers.get('retry-after') ?? '';
+  const seconds = /^\d{1,6}$/.test(header) ? Number(header) : Math.ceil((Date.parse(header) - Date.now()) / 1000);
+  throw new ShippingRateLimited(Number.isFinite(seconds) ? Math.max(60, Math.min(seconds, 21600)) : 900);
+}
 export class ShipmentRejected extends Error {
   readonly evidence: 'not_submitted' | 'unauthenticated';
   constructor(evidence: ShipmentRejected['evidence']) {
@@ -131,6 +138,7 @@ export function skydropx(env: Env, mode: 'test' | 'live', fetcher: Fetch): Shipp
     if (!authenticating) authenticating = (async () => {
       const result = await fetcher(host + '/api/v1/oauth/token', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(4000),
         body: new URLSearchParams({ grant_type: 'client_credentials', client_id: client!, client_secret: secret! }) });
+      rateLimit(result);
       if (!result.ok) throw providerError();
       const payload = record(await result.json());
       const value = string(payload.access_token, /^[\w.~+/=-]{16,4096}$/);
@@ -154,16 +162,13 @@ export function skydropx(env: Env, mode: 'test' | 'live', fetcher: Fetch): Shipp
       body: payload ? JSON.stringify(payload) : undefined, signal: AbortSignal.timeout(5000) });
     if (response.status === 401 && token?.value === value) token = undefined;
     if (creating && response.status === 401) throw new ShipmentRejected('unauthenticated');
-    if (response.status === 429) {
-      const header = response.headers.get('retry-after') ?? '';
-      const seconds = /^\d{1,6}$/.test(header) ? Number(header) : Math.ceil((Date.parse(header) - Date.now()) / 1000);
-      throw new ShippingRateLimited(Number.isFinite(seconds) ? Math.max(60, Math.min(seconds, 21600)) : 900);
-    }
+    rateLimit(response);
     if (!response.ok) throw providerError();
     return record(await response.json());
   }
   return {
     name: 'skydropx',
+    originEvidence: JSON.stringify({ version: 1, geography, sender }),
     async quote(destination, { weight, length, width, height }) {
       let quote = await api('/quotations', { quotation: { address_from: geography, address_to: destination, parcels: [{ weight, length, width, height }] } });
       const id = string(quote.id, uuid);
@@ -194,6 +199,7 @@ export function skydropx(env: Env, mode: 'test' | 'live', fetcher: Fetch): Shipp
 export function localShipping(): ShippingProvider {
   return {
     name: 'mock',
+    originEvidence: JSON.stringify({ version: 1, provider: 'mock' }),
     async quote(destination, parcel) {
       const base = 8500 + Math.ceil(parcel.weight) * 500 + Number(destination.postal_code.at(0)) * 100;
       return [{ id: crypto.randomUUID(), carrier: 'mock', name: 'Paquetería simulada', service: 'Estándar', cents: base, days: 3 },

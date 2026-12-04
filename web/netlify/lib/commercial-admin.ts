@@ -4,9 +4,9 @@ import {
 } from './commerce.ts';
 import { normalizedObservation, type PaymentRuntime } from './checkout-pro.ts';
 import { paymentIdPattern, referencePattern } from './mercado-pago.ts';
-import { adminShippingRates, adminShippingSelection, evidencePayload, type ShippingClaim, type ShippingRuntime } from './shipping.ts';
+import { adminShippingRates, adminShippingSelection, evidencePayload, shippingOrigin, type ShippingClaim, type ShippingRuntime } from './shipping.ts';
 import { launchReadiness, retentionDays } from './launch-readiness.ts';
-import { ShipmentRejected } from './shipping-provider.ts';
+import { ShipmentRejected, ShippingRateLimited } from './shipping-provider.ts';
 
 const reads = new Set(['overview', 'orders', 'detail', 'inventory', 'movements', 'payments', 'customers']);
 const writes = new Set(['prepare', 'ready_dispatch', 'cancel', 'flag_review', 'note', 'refund_request', 'reconcile']);
@@ -144,7 +144,7 @@ async function carrierOperation(config: Config, runtime: ShippingRuntime | undef
   const request = (operationAction: string, data: Json = {}, operationKey = operation) => rpc(config, 'commercial_shipping_provider', {
     p_actor: admin, p_reference: reference, p_action: operationAction, p_operation: operationKey, p_data: data,
   }, fetcher);
-  const details = await request('details');
+  const details = await request('details', runtime ? { origin_hash: await shippingOrigin(config, runtime) } : {});
   if (action === 'carrier_details') return { ...(details ? record(details) : {}), available: Boolean(runtime), selected: Boolean(details) };
   if (runtime && action === 'carrier_quote') {
     const order = record(await request('quote_context'));
@@ -159,7 +159,7 @@ async function carrierOperation(config: Config, runtime: ShippingRuntime | undef
   const { provider } = runtime;
   if (action === 'carrier_release') return request('release', {}, string(input.rejectedOperation, uuid));
   if (action === 'carrier_create') {
-    const claim = record(await request('claim')) as unknown as ShippingClaim;
+    const claim = record(await request('claim', { origin_hash: await shippingOrigin(config, runtime) })) as unknown as ShippingClaim;
     if (!claim.send) throw new Failure(409, 'shipping_review');
     try {
       const evidence = await provider.create(claim.rate, claim.profile, claim.contact, claim.address);
@@ -181,9 +181,29 @@ async function carrierOperation(config: Config, runtime: ShippingRuntime | undef
   const data = record(await request(action === 'carrier_label' ? 'label' : 'lookup'));
   if (data.status !== 'recorded') throw new Failure(409, 'shipping_review');
   const providerId = string(data.provider_id, uuid);
+  if (action === 'carrier_refresh') {
+    const lease = crypto.randomUUID();
+    const gate = (phase: string, delay?: number, data?: Json) => rpc(config, 'shipping_tracking_manual_gate', {
+      p_actor: admin, p_reference: reference, p_environment: config.mode, p_operation: lease, p_action: phase, p_delay: delay ?? null, p_data: data ?? null,
+    }, fetcher);
+    if (await gate('claim') !== true) throw new Failure(429, 'try_later');
+    let delay: number | undefined;
+    try {
+      const evidence = await provider.lookup(providerId);
+      if (evidence.id !== providerId) throw new Failure(409, 'provider_mismatch');
+      const result = await gate('complete', undefined, evidencePayload(evidence));
+      if (result === false) throw new Failure(409, 'shipping_review');
+      return result;
+    } catch (error) {
+      if (error instanceof ShippingRateLimited) {
+        delay = error.retrySeconds;
+        throw new Failure(429, 'try_later');
+      }
+      throw error;
+    } finally { await gate('release', delay).catch(() => undefined); }
+  }
   const evidence = await provider.lookup(providerId);
   if (evidence.id !== providerId) throw new Failure(409, 'provider_mismatch');
-  if (action === 'carrier_refresh') return request('refresh', evidencePayload(evidence));
   const bytes = await provider.label(evidence);
   const current = record(await request('label'));
   if (current.provider_id !== providerId || (current.tracking && current.tracking !== evidence.tracking)) throw new Failure(409, 'provider_mismatch');

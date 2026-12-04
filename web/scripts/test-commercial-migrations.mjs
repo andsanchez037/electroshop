@@ -215,8 +215,8 @@ for (const mode of ['fresh', 'upgrade']) {
       globalThis.console.log('PASS: both additive guard migrations preserved existing guest access, ledger, exceptions and inventory; prior association remains enforceable.');
     }
     const shippingTap = sql(db, readFileSync(shippingTests, 'utf8'), 'Shipping pgTAP (' + mode + ')');
-    assert.ok(completeTap(shippingTap, 85), shippingTap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
-    globalThis.console.log('PASS: shipping pgTAP 85/85 (' + mode + ').');
+    assert.ok(completeTap(shippingTap, 101), shippingTap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
+    globalThis.console.log('PASS: shipping pgTAP 101/101 (' + mode + ').');
     const notificationTap = sql(db, readFileSync(notificationTests, 'utf8'), 'Notifications pgTAP (' + mode + ')');
     assert.ok(completeTap(notificationTap, 29), notificationTap.split('\n').filter(line => /not ok|planned|failed/i.test(line)).join('\n'));
     globalThis.console.log('PASS: notifications pgTAP 29/29 (' + mode + ').');

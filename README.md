@@ -1,5 +1,7 @@
 # Electro Shop · escaparate de electrónica
 
+La corrección logística CP-015 vincula cada tarifa con una huella del origen y exige recotizar pedidos anteriores o tarifas con origen cambiado. La actualización manual y el worker comparten un lease y la pausa indicada por el proveedor. Para verificarlo desde `web/`, ejecuta `npm.cmd test` y `node scripts/test-commercial-migrations.mjs --isolated-qa` con el proyecto Supabase de QA local iniciado.
+
 CP-007 prepara el escaparate comercial de Electro Shop. Incluye catálogo de referencia, ficha por SKU, carrito lateral, checkout simulado y administración mediante Supabase Auth. El checkout no cobra, genera pedidos reales ni guarda datos de entrega. CP-006 conserva la evidencia del MVP aceptado y publicado. [Checkpoint CP-007](docs/CP007_CHECKPOINT.md) · [Historial CP-006](docs/CP006_CHECKPOINT.md)
 
 Para probar CP-007, inicia el sitio en modo `demo` desde `web/`. Abre Inicio, elige una categoría, cambia el orden del catálogo y abre una ficha. Agrega una pieza, ajusta la cantidad en el panel lateral y usa Escape para cerrarlo y regresar al control anterior. Abre el carrito completo y completa la simulación con datos de ejemplo. [Guía de reproducción](docs/CP007_CHECKPOINT.md) · [Entrega final y capturas](docs/CP007_HANDOFF.md)

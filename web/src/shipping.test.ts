@@ -30,6 +30,26 @@ describe('shipping quotes and provider configuration', () => {
     expect(skydropx({}, 'test', fetch)).toBeUndefined();
   });
 
+  it('binds the grant to normalized origin and sender without publishing private sender fields', async () => {
+    const original = { postal_code: '82000', state: 'Sinaloa', municipality: 'Mazatlán', neighborhood: 'Centro',
+      street1: 'Domicilio privado', name: 'Remitente', company: 'Empresa', phone: '5555550100', email: 'sender@example.invalid', reference: 'Almacén' };
+    const settings = { ...env, SHIPPING_ENVIRONMENT: 'test', SHIPPING_PROVIDER: 'skydropx', SKYDROPX_CLIENT_ID: 'fixture',
+      SKYDROPX_CLIENT_SECRET: 'fixture', SKYDROPX_ORIGIN_JSON: JSON.stringify(original) };
+    const runtime = shippingRuntime(settings, 'test')!;
+    const localProvider = { ...mock.provider, originEvidence: runtime.provider.originEvidence };
+    const localRuntime = { ...runtime, provider: localProvider };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ subtotal_cents: 100 }));
+    const { choices } = await quoteShipping(config, localRuntime, input, fetcher);
+    const shippingGrant = choices[0]!.grant;
+    expect(JSON.stringify(choices)).not.toContain(original.street1);
+    await expect(selectedShipping(config, localRuntime, { ...input, shippingGrant })).resolves.toBeDefined();
+    for (const change of [{ postal_code: '82001' }, { municipality: 'Culiacán' }, { name: 'Nuevo remitente' }]) {
+      const changed = shippingRuntime({ ...settings, SKYDROPX_ORIGIN_JSON: JSON.stringify({ ...original, ...change }) }, 'test')!;
+      await expect(selectedShipping(config, { ...localRuntime, provider: { ...localProvider, originEvidence: changed.provider.originEvidence } },
+        { ...input, shippingGrant })).rejects.toThrow('quote_changed');
+    }
+  });
+
   it('quotes the verified cart and binds the server amount to the selected rate and delivery address', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ subtotal_cents: 100, items: [{ sku: 'SKU-A' }] }));
     const { choices } = await quoteShipping(config, mock, { ...input, total: 1, shipping_cents: 0 }, fetcher);
@@ -93,6 +113,14 @@ describe('shipping quotes and provider configuration', () => {
       .rejects.not.toBeInstanceOf(ShipmentRejected);
     const limitedFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(auth()).mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'retry-after': '480' } }));
     await expect(skydropx(skydropxEnv, 'test', limitedFetch)!.lookup(operation)).rejects.toMatchObject({ retrySeconds: 480 });
+    const until = new Date(Date.now() + 180_000).toUTCString();
+    const datedFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(auth()).mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'retry-after': until } }));
+    try { await skydropx(skydropxEnv, 'test', datedFetch)!.lookup(operation); throw new Error('Expected rate limit'); }
+    catch (error) {
+      expect(error).toBeInstanceOf(ShippingRateLimited);
+      expect((error as ShippingRateLimited).retrySeconds).toBeGreaterThanOrEqual(178);
+      expect((error as ShippingRateLimited).retrySeconds).toBeLessThanOrEqual(180);
+    }
     expect(new ShippingRateLimited(60)).not.toBeInstanceOf(ShipmentRejected);
   });
 
@@ -115,6 +143,31 @@ describe('shipping quotes and provider configuration', () => {
 });
 
 describe('administrative shipping attempts', () => {
+  it('shares the tracking lease and records provider rate limits before responding', async () => {
+    let busy = true;
+    const lookup = vi.fn<typeof mock.provider.lookup>().mockRejectedValue(new ShippingRateLimited(480));
+    const database = vi.fn<typeof fetch>(async (url, init) => {
+      if (String(url).endsWith('/commercial_rate_limit')) return Response.json(true);
+      if (String(url).endsWith('/auth/v1/user')) return Response.json({ id: operation });
+      const body = JSON.parse(String(init?.body));
+      if (String(url).endsWith('/shipping_tracking_manual_gate')) {
+        if (body.p_action === 'claim') return Response.json(!busy);
+        expect(body.p_delay).toBe(480);
+        return Response.json(true);
+      }
+      return Response.json(body.p_action === 'details' ? { provider: 'mock', environment: 'local' }
+        : { status: 'recorded', provider_id: operation });
+    });
+    const admin = createCommercialAdminHandler(config, undefined, database, { ...mock, provider: { ...mock.provider, lookup } });
+    expect((await admin(post({ action: 'carrier_refresh', reference, operation }))).status).toBe(429);
+    expect(lookup).not.toHaveBeenCalled();
+    busy = false;
+    expect((await admin(post({ action: 'carrier_refresh', reference, operation }))).status).toBe(429);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(database.mock.calls.some(([url, init]) => String(url).endsWith('/shipping_tracking_manual_gate')
+      && JSON.parse(String(init?.body)).p_action === 'release')).toBe(true);
+  });
+
   it('records ambiguous external responses and forbids repeating the external request', async () => {
     const create = vi.fn<typeof mock.provider.create>().mockRejectedValue(new Error('synthetic timeout'));
     const handlers: Record<string, unknown> = { details: { provider: 'mock', environment: 'local' }, claim: {

@@ -76,12 +76,17 @@ export function shippingRuntime(env: Env, mode: Config['mode'] | undefined, fetc
 const encode = new TextEncoder();
 const asBytes = (value: string) => Uint8Array.from(value.match(/../g) ?? [], pair => Number.parseInt(pair, 16));
 const quoteError = () => new Failure(409, 'quote_changed');
+export async function shippingOrigin(config: Config, runtime: ShippingRuntime) {
+  if (!runtime.provider.originEvidence) throw quoteError();
+  const key = await hmacKey(config.rateSecret, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, encode.encode('shipping-origin-v1:' + runtime.provider.originEvidence)));
+}
 
 async function signedRates(config: Config, runtime: ShippingRuntime, rates: ShippingRate[], profile: PackageProfile, scope: string, binding: Json) {
   const now = Math.floor(Date.now() / 1000);
   const key = await hmacKey(config.rateSecret, ['sign']);
   return Promise.all(rates.map(async rate => {
-    const bytes = encode.encode(JSON.stringify({ ...rate, profile, ...binding, environment: config.mode, provider: runtime.provider.name,
+    const bytes = encode.encode(JSON.stringify({ ...rate, profile, ...binding, origin_hash: await shippingOrigin(config, runtime), environment: config.mode, provider: runtime.provider.name,
       expires: now + 600, provider_expires: now + 23 * 3600 }));
     const mac = await crypto.subtle.sign('HMAC', key, encode.encode(scope + ':' + hex(bytes.buffer)));
     return { id: rate.id, name: rate.name, service: rate.service, days: rate.days, cents: rate.cents, grant: hex(bytes.buffer) + '.' + hex(mac) };
@@ -94,7 +99,7 @@ async function checkedRate(config: Config, runtime: ShippingRuntime, input: unkn
   const key = await hmacKey(config.rateSecret, ['verify']);
   if (!data || !signature || !await crypto.subtle.verify('HMAC', key, asBytes(signature), encode.encode(scope + ':' + data))) throw quoteError();
   const quote = record(JSON.parse(new TextDecoder().decode(asBytes(data))));
-  if (quote.environment !== config.mode || quote.provider !== runtime.provider.name) throw quoteError();
+  if (quote.environment !== config.mode || quote.provider !== runtime.provider.name || quote.origin_hash !== await shippingOrigin(config, runtime)) throw quoteError();
   return quote;
 }
 

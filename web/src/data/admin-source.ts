@@ -122,6 +122,10 @@ export function gatewayFor(client: SupabaseClient): AdminGateway {
             throw new AdminOperationError('Revisa el envío en la paquetería y concilia el intento antes de continuar.');
           case 'shipping_provider_unavailable':
             throw new AdminOperationError('El proveedor de paquetería no está disponible para este pedido.');
+          case 'try_later':
+            throw new AdminOperationError('La consulta de paquetería está en espera. Intenta de nuevo más tarde.');
+          case 'quote_changed':
+            throw new AdminOperationError('El origen o la cotización cambió. Solicita y selecciona una tarifa nueva.');
           case 'provider_mismatch':
             throw new AdminOperationError('El registro verificado en el proveedor no corresponde a este pedido.');
           case 'request_conflict':

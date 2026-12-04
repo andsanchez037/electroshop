@@ -87,6 +87,11 @@ const logistics = shipping ? shippingRuntime(shippingEnv, cfg.mode) : undefined;
 let createCalls = 0;
 if (corrections) {
   const create = logistics.provider.create;
+  const lookup = logistics.provider.lookup;
+  logistics.provider.lookup = async (...args) => {
+    await new Promise(done => globalThis.setTimeout(done, 250));
+    return lookup(...args);
+  };
   logistics.provider.create = async (...args) => {
     if (++createCalls === 1) throw new ShipmentRejected('not_submitted');
     await new Promise(done => globalThis.setTimeout(done, 250));
@@ -513,6 +518,12 @@ try {
               return (await response.json()).processed;
             }));
             assert.deepEqual(results.sort(), [0, 1]);
+            await new Promise(done => globalThis.setTimeout(done, 2100));
+            const refresh = () => adminRequest(admin, { action: 'carrier_refresh', reference: last.reference, operation: randomUUID() });
+            const concurrentRefresh = await Promise.all([refresh(), refresh()]);
+            assert.deepEqual(concurrentRefresh.map(result => result.status).sort(), [200, 429]);
+            await new Promise(done => globalThis.setTimeout(done, 2100));
+            globalThis.console.log('PASS: Concurrent administrative tracking refreshes share the provider lease.');
             globalThis.console.log('PASS: Multi-unit checkout and concurrent tracking workers processed exactly one synthetic shipment.');
           }
           await delivery.getByRole('button', { name: 'Actualizar seguimiento' }).click();

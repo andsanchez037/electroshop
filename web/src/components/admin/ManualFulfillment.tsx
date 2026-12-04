@@ -102,6 +102,7 @@ export default function ManualFulfillment({ order, blocked, refresh, ...props }:
     {carrierQuery.error ? <CommercialError error={carrierQuery.error} retry={carrierQuery.retry} /> : carrier?.selected && <div className="admin-panel">
       <h4>{carrier.carrier} · {carrier.service}</h4>
       {!carrier.available && <p className="notice">Configura el proveedor de paquetería para operar este servicio.</p>}
+      {carrier.rate_expired && !carrier.status && <p className="notice">La tarifa venció o el origen cambió. Cotiza y selecciona un servicio nuevo.</p>}
       {carrier.status === 'financial_hold' && <p className="notice">La paquetería registró un envío. Revisa la incidencia financiera antes de continuar.</p>}
       {carrier.available && <>
         {eligible && !carrier.status && !carrier.rate_expired && <button className="button secondary" disabled={update.busy} onClick={() => void update.submit({
