@@ -18,6 +18,9 @@ import { createPaymentHandler, createWebhookHandler } from '../netlify/lib/check
 import { shippingRuntime } from '../netlify/lib/shipping.ts';
 import { createNotificationWorker, notificationsRuntime } from '../netlify/lib/notifications.ts';
 import { policyRuntime } from '../netlify/lib/policy-evidence.ts';
+import { recoveryRuntime, trackingRecoveryHandler, trackingRecoveryWorker } from '../netlify/lib/tracking-recovery.ts';
+import { shippingTrackingHandler } from '../netlify/lib/review-workers.ts';
+import { ShipmentRejected } from '../netlify/lib/shipping-provider.ts';
 
 const root = fileURLToPath(new globalThis.URL('../', import.meta.url));
 const repo = resolve(root, '..');
@@ -25,10 +28,11 @@ const flags = new Set(process.argv.slice(2));
 const shipping = flags.has('--shipping');
 const notifications = flags.has('--notifications');
 const launch = flags.has('--launch');
+const corrections = flags.has('--corrections');
 const full = flags.has('--admin');
 const screenshots = !flags.has('--no-screenshots');
-assert.ok([...flags].every(flag => ['--admin','--shipping','--notifications','--launch','--no-screenshots'].includes(flag))
-  && (!shipping || full) && (!notifications || shipping) && (!launch || notifications));
+assert.ok([...flags].every(flag => ['--admin','--shipping','--notifications','--launch','--corrections','--no-screenshots'].includes(flag))
+  && (!shipping || full) && (!notifications || shipping) && (!launch || notifications) && (!corrections || launch));
 const project = shipping ? 'electroshop-cp012-qa' : 'electroshop-local';
 const workdir = shipping ? resolve(root, 'node_modules/.cache', project) : repo;
 const container = 'supabase_db_' + project;
@@ -59,13 +63,14 @@ const actual = spawnSync(process.execPath, [resolve(root, 'node_modules/astro/bi
   { cwd: root, env: publicEnv, encoding: 'utf8', windowsHide: true, timeout: 60000 });
 assert.equal(actual.status, 0, 'Loopback Supabase browser build failed.');
 const site = 'http://127.0.0.1:4331';
-const cfg = configFrom({
+const commerceEnv = {
   COMMERCIAL_CHECKOUT_MODE: 'local', COMMERCIAL_CHECKOUT_ENABLED: 'true', APP_BASE_URL: site,
   COMMERCE_SUPABASE_URL: keys.API_URL, COMMERCE_SUPABASE_PUBLISHABLE_KEY: keys.PUBLISHABLE_KEY,
   COMMERCE_SUPABASE_SERVER_KEY: keys.SECRET_KEY || keys.SERVICE_ROLE_KEY, COMMERCE_RATE_SECRET: randomBytes(32).toString('hex'),
   COMMERCE_TAX_MODE: 'included', COMMERCE_PICKUP_ENABLED: 'true', COMMERCE_MANUAL_DELIVERY_CENTS: '7500',
   COMMERCE_EXPIRY_SECRET: randomBytes(32).toString('hex'),
-});
+};
+const cfg = configFrom(commerceEnv);
 assert.ok(cfg);
 const preferenceOrders = new Map();
 const observations = new Map();
@@ -73,9 +78,21 @@ const policies = launch ? policyRuntime({ COMMERCE_POLICY_FIXTURE: 'true' }, cfg
 const acceptance = policies ? { terms: true, privacy: true, marketing: false, versions: policies.set.versions } : undefined;
 const tag = randomUUID();
 const sku = 'QA-COMMERCE-' + tag.slice(0, 8).toUpperCase();
-const logistics = shipping ? shippingRuntime({ SHIPPING_ENABLED: 'true', SHIPPING_ENVIRONMENT: 'local', SHIPPING_PROVIDER: 'mock',
+const shippingEnv = { SHIPPING_ENABLED: 'true', SHIPPING_ENVIRONMENT: 'local', SHIPPING_PROVIDER: 'mock',
   SHIPPING_PACKAGE_PROFILES: JSON.stringify({ [sku]: { weight_g: 850, length_cm: 18, width_cm: 12, height_cm: 9, consignment_note: '11111111', package_type: '4G' } }),
-}, cfg.mode) : undefined;
+  ...(corrections && { SHIPPING_PACKAGING_PROFILES: JSON.stringify([{ id: 'qa', inner_cm: [20,14,20], outer_cm: [22,16,22],
+    tare_g: 300, max_g: 5000, package_type: '4G' }]) }),
+};
+const logistics = shipping ? shippingRuntime(shippingEnv, cfg.mode) : undefined;
+let createCalls = 0;
+if (corrections) {
+  const create = logistics.provider.create;
+  logistics.provider.create = async (...args) => {
+    if (++createCalls === 1) throw new ShipmentRejected('not_submitted');
+    await new Promise(done => globalThis.setTimeout(done, 250));
+    return create(...args);
+  };
+}
 const checkoutRuntime = {
   config: cfg, enabled: true, shipping: logistics, policies, webhookSecret: randomBytes(32).toString('hex'),
   provider: {
@@ -122,6 +139,16 @@ const notificationWorker = notifications ? createNotificationWorker(notification
   COMMERCE_RATE_SECRET: cfg.rateSecret, COMMERCE_TAX_MODE: 'included', COMMERCE_PICKUP_ENABLED: 'true',
   NOTIFICATIONS_ENABLED: 'true', NOTIFICATIONS_ENVIRONMENT: 'local', EMAIL_PROVIDER: 'mock', NOTIFICATION_WORKER_SECRET: workerToken,
 })) : undefined;
+const mailSecret = randomBytes(32).toString('hex');
+const trackingSecret = randomBytes(32).toString('hex');
+const recovery = corrections ? recoveryRuntime({ ...commerceEnv, TRACKING_RECOVERY_ENABLED: 'true',
+  TRACKING_RECOVERY_KEY: randomBytes(32).toString('hex'), TRACKING_RECOVERY_WORKER_SECRET: mailSecret, EMAIL_PROVIDER: 'mock' }) : undefined;
+let recoveryLink;
+if (recovery) recovery.send = async (_id, _recipient, link) => { recoveryLink = link; return true; };
+const recoveryRequest = corrections ? trackingRecoveryHandler(recovery) : undefined;
+const recoveryMail = corrections ? trackingRecoveryWorker(recovery) : undefined;
+const trackingWorker = corrections ? shippingTrackingHandler({ ...commerceEnv, ...shippingEnv,
+  SHIPPING_TRACKING_WORKER_ENABLED: 'true', SHIPPING_TRACKING_WORKER_SECRET: trackingSecret }) : undefined;
 const pay = createPaymentHandler(checkoutRuntime);
 const webhook = createWebhookHandler(checkoutRuntime);
 const administer = createCommercialAdminHandler(cfg, checkoutRuntime, globalThis.fetch, logistics, launch ? {} : undefined);
@@ -135,7 +162,9 @@ const server = createServer(async (incoming, res) => {
     const handler = url.pathname === '/commerce-settings.json' || url.pathname.endsWith('/commercial-checkout') ? checkout
       : url.pathname.endsWith('/crear-pago') ? pay : url.pathname.endsWith('/webhook-mp') ? webhook : url.pathname.endsWith('/commercial-admin') ? administer
         : url.pathname.endsWith('/commercial-stock') ? stock : url.pathname.endsWith('/commercial-expire') ? expire
-          : url.pathname.endsWith('/notification-worker') ? notificationWorker : undefined;
+          : url.pathname.endsWith('/notification-worker') ? notificationWorker
+            : url.pathname.endsWith('/tracking-recovery') ? recoveryRequest : url.pathname.endsWith('/tracking-recovery-worker') ? recoveryMail
+              : url.pathname.endsWith('/shipping-tracking-worker') ? trackingWorker : undefined;
     if (handler) {
       const chunks = [];
       for await (const chunk of incoming) chunks.push(chunk);
@@ -184,13 +213,13 @@ try {
     const adjust = (delta) => adminRequest(setup, { product, delta, operation: randomUUID(), reason: 'Synthetic stock race' }, 'commercial-stock');
     const concurrent = await Promise.all([adjust(-3), adjust(-3)]);
     assert.deepEqual(concurrent.map(item => item.status).sort(), [200, 400]);
-    assert.equal((await adjust(3)).status, 200);
+    assert.equal((await adjust(corrections ? 4 : 3)).status, 200);
     await setup.close();
     const denied = await globalThis.fetch(site + '/.netlify/functions/commercial-admin', { method: 'POST',
       headers: { origin: site, 'content-type': 'application/json' }, body: '{"action":"orders"}' });
     assert.equal(denied.status, 401);
   }
-  const dest = resolve(repo, launch ? 'docs/evidencia/CP-014' : notifications ? 'docs/evidencia/CP-013' : shipping ? 'docs/evidencia/CP-012' : full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
+  const dest = resolve(repo, corrections ? 'docs/evidencia/CP-012-014-revision' : launch ? 'docs/evidencia/CP-014' : notifications ? 'docs/evidencia/CP-013' : shipping ? 'docs/evidencia/CP-012' : full ? 'docs/evidencia/CP-011' : 'docs/evidencia/CP-010');
   if (screenshots) mkdirSync(dest, { recursive: true });
   const evidence = async (page, pageName, width, theme) => {
     assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), pageName);
@@ -241,6 +270,9 @@ try {
     await page.getByRole('heading', { name: 'Módulo de prueba comercial' }).waitFor();
     await evidence(page, 'catalogo', width, theme);
     await page.getByRole('button', { name: 'Agregar al carrito: Módulo de prueba comercial' }).click();
+    if (corrections && carrierCheckout) {
+      await page.getByRole('dialog').getByRole('button', { name: 'Aumentar cantidad de Módulo de prueba comercial' }).click();
+    }
     await page.getByRole('dialog').getByRole('link', { name: 'Continuar con el pedido' }).click();
     stage = 'guest checkout';
     await page.getByRole('heading', { name: 'Datos de contacto' }).waitFor();
@@ -279,6 +311,7 @@ try {
     assert.ok(new RegExp('^/pedido/#[a-f0-9]{64}$').test(savedPath), 'Tracking link uses a private fragment');
     assert.equal(await page.locator('meta[name="referrer"]').getAttribute('content'), 'no-referrer');
     const redirectOrder = [...preferenceOrders.values()].at(-1).order;
+    if (corrections && carrierCheckout) assert.equal(redirectOrder.subtotal_cents, 25000);
     firstTracking ??= { path: savedPath, reference: redirectOrder.reference };
     if (blockedStorage) {
       await page.getByRole('button', { name: 'Copiar enlace', exact: true }).click();
@@ -440,6 +473,28 @@ try {
         const register = delivery.getByRole('button', { name: 'Registrar entrega' });
         if (carrierCheckout) {
           await delivery.getByRole('button', { name: 'Crear envío de paquetería' }).click();
+          if (corrections) {
+            stage = 'archive and retry a verified rejected shipment';
+            await delivery.getByRole('button', { name: 'Archivar intento rechazado' }).click();
+            await delivery.getByText('Intento archivado. Cotiza de nuevo para preparar otro envío.').waitFor();
+            await delivery.getByText('Cotizar paquetería con el paquete verificado').click();
+            for (const [label, value] of [['Peso (g)', '2000'], ['Largo (cm)', '22'], ['Ancho (cm)', '16'], ['Alto (cm)', '22'],
+              ['Clave de Carta Porte', '11111111'], ['Clave de empaque', '4G']]) {
+              await delivery.getByLabel(label, { exact: true }).fill(value);
+            }
+            await delivery.getByRole('button', { name: 'Consultar servicios' }).click();
+            const service = delivery.getByLabel('Servicio y costo operativo');
+            await service.selectOption({ index: 1 });
+            await delivery.getByRole('button', { name: 'Confirmar servicio' }).click();
+            const retry = () => adminRequest(admin, { action: 'carrier_create', reference: last.reference, operation: randomUUID() });
+            await delivery.getByText('Servicio seleccionado. El total del pedido se conserva.').waitFor();
+            const attempts = await Promise.all([retry(), retry()]);
+            assert.deepEqual(attempts.map(attempt => attempt.status).sort(), [200,409]);
+            assert.equal(createCalls, 2);
+            await admin.getByRole('button', { name: 'Volver al listado' }).click();
+            await admin.getByRole('button', { name: last.reference, exact: true }).click();
+            globalThis.console.log('PASS: Admin archived a confirmed rejection and two concurrent retries resulted in one new mock shipment.');
+          }
           const label = delivery.getByRole('button', { name: 'Descargar guía PDF' });
           await label.waitFor();
           const repeated = await adminRequest(admin, { action: 'carrier_create', reference: last.reference, operation: randomUUID() });
@@ -448,6 +503,18 @@ try {
           assert.match(pdf.suggestedFilename(), /^ES-[A-F0-9]{16}\.pdf$/);
           await register.click();
           await delivery.getByText('Enviado', { exact: true }).waitFor();
+          if (corrections) {
+            stage = 'protected active shipment tracking worker';
+            const poll = (secret) => requestJson('shipping-tracking-worker', {}, 'Bearer ' + secret);
+            assert.equal((await poll('invalid')).status, 401);
+            const results = await Promise.all([poll(trackingSecret), poll(trackingSecret)].map(async pending => {
+              const response = await pending;
+              assert.equal(response.status, 200);
+              return (await response.json()).processed;
+            }));
+            assert.deepEqual(results.sort(), [0, 1]);
+            globalThis.console.log('PASS: Multi-unit checkout and concurrent tracking workers processed exactly one synthetic shipment.');
+          }
           await delivery.getByRole('button', { name: 'Actualizar seguimiento' }).click();
           await delivery.getByText('Entregado', { exact: true }).waitFor();
         } else if (theme === 'dark') {
@@ -469,6 +536,45 @@ try {
         await guest.getByRole('button', { name: 'Actualizar estado' }).click();
         await guest.getByText(theme === 'light' && !carrierCheckout ? 'Recogido' : 'Entregado', { exact: true }).first().waitFor();
         await evidence(guest, 'envio-seguimiento', width, theme);
+        if (corrections && carrierCheckout) {
+          stage = 'private email recovery';
+          const recoveryPage = await context.newPage();
+          await recoveryPage.goto(site + '/pedido/recuperar/');
+          assert.match(await recoveryPage.locator('meta[name="robots"]').getAttribute('content'), /noindex/);
+          assert.equal(await recoveryPage.locator('meta[name="referrer"]').getAttribute('content'), 'no-referrer');
+          await recoveryPage.getByLabel('Referencia del pedido').fill(last.reference);
+          await recoveryPage.getByLabel('Correo del pedido').fill('buyer@example.invalid');
+          await evidence(recoveryPage, 'recuperar-seguimiento', width, theme);
+          await recoveryPage.getByRole('button', { name: 'Solicitar enlace' }).click();
+          await recoveryPage.getByText('Si los datos corresponden a un pedido, recibirás un enlace para recuperar el seguimiento.').waitFor();
+          assert.equal((await requestJson('tracking-recovery-worker', {}, 'Bearer invalid')).status, 401);
+          assert.deepEqual(await (await requestJson('tracking-recovery-worker', {}, 'Bearer ' + mailSecret)).json(), { processed: 1 });
+          try {
+            stage = 'private email recovery preview GET';
+            const preview = await globalThis.fetch(recoveryLink);
+            assert.equal(preview.status, 200);
+            stage = 'private email recovery confirmation screen';
+            await recoveryPage.goto(recoveryLink);
+            const confirmation = recoveryPage.getByRole('button', { name: 'Confirmar recuperación' });
+            await confirmation.waitFor();
+            const duplicate = await context.newPage();
+            await duplicate.goto(recoveryLink);
+            await duplicate.getByRole('button', { name: 'Confirmar recuperación' }).waitFor();
+            const redeemResponse = (page) => page.waitForResponse(response => response.url().endsWith('/tracking-recovery'));
+            const done = Promise.all([redeemResponse(recoveryPage), redeemResponse(duplicate)]);
+            stage = 'private email recovery concurrent POST';
+            await Promise.all([confirmation.click(), duplicate.getByRole('button', { name: 'Confirmar recuperación' }).click()]);
+            const results = await done;
+            stage = 'private email recovery POST status ' + results.map(response => response.status()).join('/');
+            assert.deepEqual(results.map(response => response.status()).sort(), [200,404]);
+            stage = 'private email recovery tracking view';
+            await (results[0].ok() ? recoveryPage : duplicate).getByRole('heading', { name: 'Pago confirmado' }).waitFor();
+            await guest.getByText('Entregado', { exact: true }).first().waitFor();
+            await duplicate.close();
+          } catch { throw new Error('Mock recovery did not preserve the preview, single redemption and tracking contract.'); }
+          await recoveryPage.close();
+          globalThis.console.log('PASS: Browser recovery request, private page metadata, mocked email preview, concurrent redemption, and legacy tracking passed.');
+        }
         if (notifications && carrierCheckout) {
           stage = 'transactional notification worker and admin history';
           const processNotification = () => requestJson('notification-worker', {}, 'Bearer ' + workerToken);
@@ -599,6 +705,7 @@ try {
       'delete from electroshop_private.notification_projection_retry where audit_id in (select id from electroshop_private.commercial_audit where order_id in (' + orderKeys + '));' : '') +
     [...(notifications ? ['notification_consent','notification_outbox','notification_payment_state'] : []),
       ...(launch ? ['order_policy_acceptance','privacy_requests'] : []),
+      ...(corrections ? ['tracking_recovery','shipping_attempt_archive'] : []),
       ...(shipping ? ['shipping_attempts','shipments','shipping_orders'] : []),'payment_exceptions','payments','payment_attempts','order_addresses','order_contacts','reservations','inventory_movements','commercial_audit','order_items']
       .map((table) => 'delete from electroshop_private.' + table + ' where order_id in (' + orderKeys + ');').join('') +
     'delete from electroshop_private.orders where id::text in (' +

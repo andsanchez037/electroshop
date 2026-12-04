@@ -126,3 +126,5 @@ Para compras de prueba, inicia sesión en incógnito con el comprador mexicano d
 # Actualización CP-012–014
 
 Para la siguiente revisión, confirma datos y políticas del negocio, entrega y logística, cuentas Resend y Skydropx, WhatsApp si se decide habilitarlo, origen canónico y plan de respaldo y reversión. Entrega evidencia independiente por ambiente y guarda secretos fuera del repositorio. [Responsables y aceptación](ELECTROSHOP_CP015_READINESS.md) · [Variables por ambiente](ELECTROSHOP_ENVIRONMENT_SETUP.md)
+
+Para R-03–R-08, logística debe verificar los embalajes por SKU, las cajas y el acceso al expediente de Skydropx para conciliar retenciones. El responsable de correo debe confirmar que la cuenta desactiva el seguimiento de clics y aperturas. El responsable de publicación debe confirmar la rama del hook y quién puede invocarlo o lanzar el build manual. El titular debe aprobar las nuevas versiones de documentos que ya se hayan aceptado con el CP-014 anterior. Estas verificaciones externas quedan `BLOCKED_EXTERNAL`. [Procedimientos de revisión](CP012_014_REVIEW_CORRECTIONS.md)

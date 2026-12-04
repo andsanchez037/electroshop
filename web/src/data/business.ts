@@ -8,7 +8,22 @@ export const policyRoute = (key: PolicyName) => '/' + key + '/';
 export interface PolicyDocument { version: string; sections: { heading: string; paragraphs: string[] }[] }
 export interface BusinessProfile { legalName: string; address: string; rfc: string; supportEmail: string; supportPhone: string; privacyEmail: string;
   policies: Record<PolicyName, PolicyDocument> }
-export interface PolicySet { versions: Record<PolicyName, string>; fixture: boolean }
+export interface PolicySet { versions: Record<PolicyName, string>; fixture: boolean; publishedDigests?: Record<PolicyName, string> }
+
+export async function publishedPolicyDigests(documents: BusinessProfile['policies'], business?: BusinessProfile) {
+  const entries = await Promise.all(policyKeys.map(async name => {
+    const document = documents[name];
+    const identity = business && (name === 'privacidad' || name === 'contacto' || name === 'terminos')
+      ? { legalName: business.legalName, rfc: business.rfc, address: business.address,
+        ...(name === 'privacidad' ? { privacyEmail: business.privacyEmail } : { supportEmail: business.supportEmail, supportPhone: business.supportPhone }) }
+      : undefined;
+    const content = { name, title: policyNames[name], version: document.version,
+      sections: document.sections.map(({ heading, paragraphs }) => ({ heading, paragraphs })), identity };
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(content)));
+    return [name, [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')];
+  }));
+  return Object.fromEntries(entries) as Record<PolicyName, string>;
+}
 export type BusinessEnv = Readonly<Record<string, string | undefined>>;
 
 const mail = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;

@@ -90,6 +90,7 @@ export default function OrderTracking() {
   if (status === 'loading') return <p role="status">Consultando el estado del pedido…</p>;
   if (status === 'missing') return <section className="empty"><h2>Pedido no disponible</h2>
     <p>Abre el enlace seguro que guardaste antes de ir al pago.</p><a href="/checkout" className="button secondary">Volver al checkout</a>
+    <p><a href="/pedido/recuperar/">Recuperar seguimiento por correo</a></p>
   </section>;
   if (status === 'error' || !order || !token) return <section className="empty"><h2>No pudimos verificar el pedido</h2>
     <button className="button secondary" onClick={() => setAttempt(attempt + 1)}>Actualizar estado</button>

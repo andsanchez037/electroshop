@@ -34,13 +34,14 @@ export function renderNotification(job: NotificationJob, origin: string, support
   const title = job.event === 'delivered' && data.method === 'pickup' ? 'Confirmamos la recolección de tu pedido' : entry[0];
   const lines = [entry[1], 'Pedido ' + order, 'Total del pedido ' + total,
     ...(tracking ? ['Número de guía ' + tracking] : []), ...(support ? ['Atención al cliente ' + support] : [])];
-  const site = new URL('/', origin).href;
+  const site = new URL('/pedido/recuperar/', origin).href;
+  const recover = 'Recupera tu enlace de seguimiento';
   return {
     subject: title + ' · ' + order,
-    text: ['Electro Shop', title, ...lines, 'Visita Electro Shop ' + site].join('\n\n'),
+    text: ['Electro Shop', title, ...lines, recover + ' ' + site].join('\n\n'),
     html: '<!doctype html><html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
       + '<body style="margin:0;background:#F9F9F8;color:#111111;font:16px Arial,sans-serif;line-height:1.5"><main style="box-sizing:border-box;max-width:620px;margin:0 auto;padding:24px">'
       + '<p style="color:#5940D0;font-weight:bold">Electro Shop</p><h1>' + escape(title) + '</h1>'
-      + lines.map(line => '<p>' + escape(line) + '</p>').join('') + '<p><a style="color:#5940D0" href="' + escape(site) + '">Visita Electro Shop</a></p></main></body></html>',
+      + lines.map(line => '<p>' + escape(line) + '</p>').join('') + '<p><a style="color:#5940D0" href="' + escape(site) + '">' + recover + '</a></p></main></body></html>',
   };
 }

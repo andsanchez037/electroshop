@@ -316,3 +316,9 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Políticas versionadas, preparación de lanzamiento, privacidad, orígenes canónicos, SEO y fichas estáticas verificadas. [Entrega](CP014_HANDOFF.md) · [Entorno](ELECTROSHOP_ENVIRONMENT_SETUP.md) · [Aceptación](CP012_014_ACCEPTANCE_MATRIX.md)
 - Pasaron check, lint, 175 Vitest, seed, build, 15 migraciones, 277 pgTAP base y 105 nuevas aserciones en cada escenario. Pasaron carreras, Edge/axe, Auth, medios simulados, auditorías npm y asesor local.
 - CP-015 preparado para revisión externa. Se conserva CP-007 publicado y el checkout comercial apagado por defecto.
+
+### 2026-12-03 — CP-012–014 / Revisión R-03–R-08 / PASS_LOCAL
+
+- Archivado de rechazos de envío y cotización con cajas verificadas, recuperación privada por correo, seguimiento y rebuild protegidos, y huellas de políticas ligadas a checkout. Cambios en `web/src/`, `web/netlify/`, `supabase/migrations/` y `supabase/tests/database/`. [Revisión y reproducción](CP012_014_REVIEW_CORRECTIONS.md) · [Matriz](CP012_014_ACCEPTANCE_MATRIX.md)
+- Pasaron `npm.cmd run check`, `lint`, `test` (180), `seed:check`, `build`, `node scripts/test-launch-build.mjs` y las auditorías npm completa y de producción. `node scripts/test-commercial-migrations.mjs --isolated-qa` verificó 16 migraciones, 441 aserciones pgTAP en limpio y 164 en actualización, además de las carreras de pago e inventario. El recorrido `node scripts/test-checkout-browser.mjs --admin --shipping --notifications --launch --corrections --no-screenshots` pasó con Auth, revocación, correo y envíos simulados y Edge/axe.
+- Checkout comercial deshabilitado por defecto. Servicios alojados, programación y aprobación de operación quedan pendientes. [Preparación de CP-015](ELECTROSHOP_CP015_READINESS.md)

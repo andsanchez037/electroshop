@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { activePolicies, policyKeys, publicSite, trustedOrigin } from './data/business';
+import { activePolicies, policyKeys, publishedPolicyDigests, publicSite, trustedOrigin } from './data/business';
 import { configFrom, createCheckoutHandler } from '../netlify/lib/commerce';
 import { createPaymentHandler } from '../netlify/lib/checkout-pro';
 import { policyEvidence, policyRuntime } from '../netlify/lib/policy-evidence';
@@ -47,10 +47,16 @@ describe('launch safeguards', () => {
     const policy = policyRuntime(external, configured)!;
     await expect(policyEvidence(policy, { policy: { privacy: true, terms: true,
       versions: { ...policy.set.versions, privacidad: 'v0' } } })).rejects.toThrow('policies_required');
-    const result = await policyEvidence(policy, { policy: { privacy: true, terms: true, versions: policy.set.versions } });
+    const publishedDigests = await publishedPolicyDigests(policy.documents, policy.business);
+    const acceptance = { privacy: true, terms: true, versions: policy.set.versions, publishedDigests };
+    await expect(policyEvidence(policy, { policy: { ...acceptance, publishedDigests: undefined } })).rejects.toThrow('policies_required');
+    const changed = policyRuntime({ ...external, BUSINESS_PROFILE_JSON: JSON.stringify({ ...profile, privacyEmail: 'new@example.invalid' }) }, configured)!;
+    await expect(policyEvidence(changed, { policy: acceptance })).rejects.toThrow('policies_required');
+    const result = await policyEvidence(policy, { policy: acceptance });
     expect(result.marketing).toBe(false);
     expect(result.fixture).toBe(false);
     expect(result.digests.privacidad).toMatch(/^[a-f0-9]{64}$/);
+    expect(result.published_digests).toEqual(publishedDigests);
   });
 
   it('reports server configuration without credentials and keeps retention opt-in', () => {

@@ -14,6 +14,20 @@ export interface ShippingProvider {
 }
 
 const providerError = () => new Failure(503, 'shipping_provider_unavailable');
+export class ShipmentRejected extends Error {
+  readonly evidence: 'not_submitted' | 'unauthenticated';
+  constructor(evidence: ShipmentRejected['evidence']) {
+    super(evidence);
+    this.evidence = evidence;
+  }
+}
+export class ShippingRateLimited extends Error {
+  readonly retrySeconds: number;
+  constructor(retrySeconds: number) {
+    super('shipping_provider_unavailable');
+    this.retrySeconds = retrySeconds;
+  }
+}
 const encoder = new TextEncoder();
 const carrierCode = /^[a-zA-Z0-9_-]{1,60}$/;
 const trackingCode = /^[a-zA-Z0-9._-]{1,80}$/;
@@ -63,7 +77,7 @@ function evidence(value: unknown): ShipmentEvidence {
     tracking: trackingCode.test(tracking) ? tracking : undefined,
     label: typeof item.label_url === 'string' ? item.label_url : undefined,
     status: item.returned === true && item.returned_status === 'delivered' ? 'returned'
-      : typeof item.tracking_status === 'string' ? item.tracking_status : undefined,
+      : item.tracking_status === 'last_mile' ? 'out_for_delivery' : typeof item.tracking_status === 'string' ? item.tracking_status : undefined,
     observed: typeof raw === 'string' && Number.isFinite(Date.parse(raw)) ? new Date(raw).toISOString() : undefined,
   };
 }
@@ -127,7 +141,11 @@ export function skydropx(env: Env, mode: 'test' | 'live', fetcher: Fetch): Shipp
   }
   let nextRequest = 0;
   async function api(path: string, payload?: Json): Promise<Json> {
-    const value = await accessToken();
+    const creating = path === '/shipments/' && Boolean(payload);
+    const value = await accessToken().catch(error => {
+      if (creating) throw new ShipmentRejected('not_submitted');
+      throw error;
+    });
     const start = Math.max(nextRequest, Date.now());
     nextRequest = start + 525;
     if (start > Date.now()) await new Promise(resolve => setTimeout(resolve, start - Date.now()));
@@ -135,6 +153,12 @@ export function skydropx(env: Env, mode: 'test' | 'live', fetcher: Fetch): Shipp
       headers: { authorization: 'Bearer ' + value, 'content-type': 'application/json', accept: 'application/json' },
       body: payload ? JSON.stringify(payload) : undefined, signal: AbortSignal.timeout(5000) });
     if (response.status === 401 && token?.value === value) token = undefined;
+    if (creating && response.status === 401) throw new ShipmentRejected('unauthenticated');
+    if (response.status === 429) {
+      const header = response.headers.get('retry-after') ?? '';
+      const seconds = /^\d{1,6}$/.test(header) ? Number(header) : Math.ceil((Date.parse(header) - Date.now()) / 1000);
+      throw new ShippingRateLimited(Number.isFinite(seconds) ? Math.max(60, Math.min(seconds, 21600)) : 900);
+    }
     if (!response.ok) throw providerError();
     return record(await response.json());
   }

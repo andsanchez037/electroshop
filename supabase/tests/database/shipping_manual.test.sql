@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(53);
+select plan(85);
 
 insert into auth.users(id,aud,role) values ('f1111111-1111-4111-8111-111111111111','authenticated','authenticated');
 insert into public.admin_users(user_id) values ('f1111111-1111-4111-8111-111111111111');
@@ -128,9 +128,45 @@ set local role service_role;
 select throws_ok($$select pg_temp.shipping(5,'pickup',406)$$,'P0003',null::text,'Inconsistent allocated inventory blocks pickup');
 reset role;
 select is((select physical from electroshop_private.inventory where product_id='f3333333-3333-4333-8333-333333333333'),3,'Fulfillment does not deduct inventory again');
+select throws_ok($$select pg_temp.carrier(3,'release',null)$$,'23514',null::text,'Recorded creation cannot be released');
+select ok(pg_temp.place_carrier(6,6) ~ '^ES-' and pg_temp.observe(6,'qa-release-approved','approved')='recorded','Recovery fixture paid');
+select is(pg_temp.prepare(6),'ready_for_dispatch','Recovery fixture prepared');
+select is(pg_temp.carrier(6,'claim',pg_temp.op(601))->>'send','true','Recovery fixture has one original attempt');
+select throws_ok($$select pg_temp.carrier(6,'release',null)$$,'23514',null::text,'Requested outcome cannot be assumed absent');
+select is(pg_temp.carrier(6,'failed',pg_temp.op(601),'{"rejection":"not_submitted"}')->>'status','rejected','Confirmed rejection is distinct');
+select throws_ok($$select pg_temp.carrier(6,'release',pg_temp.op(609))$$,'23514',null::text,'A stale action cannot archive a different attempt');
+select is(pg_temp.carrier(6,'release',pg_temp.op(601))->>'status','released','Confirmed rejection can be archived');
+select is((select attempt->>'rejection' from electroshop_private.shipping_attempt_archive where operation=pg_temp.op(601)),
+  'not_submitted','Archive retains original attempt and evidence');
+select throws_ok($$select pg_temp.carrier(6,'claim',pg_temp.op(602))$$,'23514',null::text,'Held quote must be replaced');
+select throws_ok($$select pg_temp.carrier(6,'select_rate',pg_temp.op(602),pg_temp.carrier_quote(6))$$,'23505',null::text,'Archived rate cannot be selected');
+select is(pg_temp.carrier(6,'select_rate',pg_temp.op(602),pg_temp.carrier_quote(9))->>'status','selected','Verified new rate can be selected');
+select is(pg_temp.carrier(6,'claim',pg_temp.op(603))->>'send','true','Only a fresh attempt can contact the provider');
+select throws_ok($$select pg_temp.carrier(6,'complete',pg_temp.op(601),pg_temp.evidence(6))$$,'23505',null::text,'An archived operation cannot record late evidence');
+select is(pg_temp.carrier(6,'complete',pg_temp.op(603),pg_temp.evidence(9))->>'status','recorded','New attempt can complete');
+select is(pg_temp.shipping(6,'dispatch',604)->>'status','dispatched','New attempt can dispatch');
+select is(public.shipping_tracking_job('claim','test',pg_temp.op(605),null,null,null),null,'Worker does not claim a different environment');
+select is(public.shipping_tracking_job('claim','local',pg_temp.op(605),null,null,null)->>'provider_id',pg_temp.op(909)::text,'Worker claims canonical provider ID');
+select is(public.shipping_tracking_job('claim','local',pg_temp.op(606),null,null,null),null,'Same provider environment has only one worker lease');
+select is(public.shipping_tracking_job('complete','local',pg_temp.op(606),
+  (select order_id from electroshop_private.shipping_attempts where operation=pg_temp.op(603)),pg_temp.evidence(9),null)->>'updated','false','Stale worker cannot finish');
+select is(public.shipping_tracking_job('complete','local',pg_temp.op(605),
+  (select order_id from electroshop_private.shipping_attempts where operation=pg_temp.op(603)),pg_temp.evidence(9),null)->>'updated','true','Worker records verified observation');
+select is(pg_temp.snapshot(6)->>'payment','approved','Worker leaves authoritative payment unchanged');
+select is(pg_temp.snapshot(6)->>'total_cents','150','Recovery and tracking preserve original paid totals');
+select is(pg_temp.carrier(6,'refresh',null,pg_temp.evidence(9))->>'status','delivered','Manual refresh still works and treats delivered as terminal');
+select is((select count(*)::integer from electroshop_private.commercial_audit where action='shipping_tracking_refresh'
+  and order_id=(select order_id from electroshop_private.shipping_attempts where operation=pg_temp.op(603))),1,'Repeated tracking produces no duplicate event');
+select ok(pg_temp.place_carrier(7,7) ~ '^ES-' and pg_temp.observe(7,'qa-release-two-approved','approved')='recorded','Second recovery fixture paid');
+select is(pg_temp.prepare(7),'ready_for_dispatch','Second recovery fixture prepared');
+select is(pg_temp.carrier(7,'claim',pg_temp.op(607))->>'send','true','Second recovery fixture attempts shipping');
+select is(pg_temp.carrier(7,'failed',pg_temp.op(607),'{"rejection":"unauthenticated"}')->>'status','rejected','Provider authorization denial is recorded');
+select is(pg_temp.observe(7,'qa-release-chargeback','charged_back'),'recorded','Authoritative chargeback is recorded');
+select throws_ok($$select pg_temp.carrier(7,'release',pg_temp.op(607))$$,'P0102',null::text,'Reversal prevents recovery');
 delete from public.admin_users where user_id=pg_temp.admin_id();
 set local role service_role;
 select throws_ok($$select pg_temp.shipping(1,'read',305)$$,'42501',null::text,'Revoked administrator is denied');
+select throws_ok($$select pg_temp.carrier(7,'release',pg_temp.op(607))$$,'42501',null::text,'Revoked administrator cannot archive a rejected attempt');
 reset role;
 select * from finish();
 rollback;

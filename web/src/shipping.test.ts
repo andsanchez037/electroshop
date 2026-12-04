@@ -2,8 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { configFrom, createCheckoutHandler } from '../netlify/lib/commerce';
 import { createCommercialAdminHandler } from '../netlify/lib/commercial-admin';
-import { skydropx, packageProfile, mexicanDestination } from '../netlify/lib/shipping-provider';
-import { quoteShipping, selectedShipping, shippingRuntime } from '../netlify/lib/shipping';
+import { skydropx, packageProfile, mexicanDestination, ShipmentRejected, ShippingRateLimited } from '../netlify/lib/shipping-provider';
+import { packCart, quoteShipping, selectedShipping, shippingRuntime } from '../netlify/lib/shipping';
 
 const origin = 'http://127.0.0.1:4321';
 const config = configFrom({ COMMERCIAL_CHECKOUT_ENABLED: 'true', COMMERCIAL_CHECKOUT_MODE: 'local', APP_BASE_URL: origin,
@@ -53,6 +53,47 @@ describe('shipping quotes and provider configuration', () => {
     expect(result.status).toBe(409);
     expect(await result.json()).toEqual({ error: 'package_unavailable' });
     expect(provider.quote).not.toHaveBeenCalled();
+  });
+
+  it('packs mixed SKUs and quantities in the smallest verified box with its complete tare', async () => {
+    const small = { id: 'small', inner_cm: [20, 14, 20], outer_cm: [22, 16, 22], tare_g: 250, max_g: 2500, package_type: '4G' };
+    const large = { id: 'large', inner_cm: [30, 20, 40], outer_cm: [32, 22, 42], tare_g: 500, max_g: 4000, package_type: '4G' };
+    const profiles = { 'SKU-A': profile, 'SKU-B': { ...profile, weight_g: 450, height_cm: 4, package_type: '4C' } };
+    const boxes = { ...env, SHIPPING_PACKAGE_PROFILES: JSON.stringify(profiles), SHIPPING_PACKAGING_PROFILES: JSON.stringify([large, small]) };
+    const runtime = shippingRuntime(boxes, 'local')!;
+    const items = [{ sku: 'SKU-B', quantity: 1 }, { sku: 'SKU-A', quantity: 2 }];
+    expect(packCart(runtime, items)).toMatchObject({ profile: { weight: 2.55, length: 32, width: 22, height: 42 }, box: { id: 'large' } });
+    expect(packCart(runtime, [{ sku: 'SKU-A', quantity: 1 }, items[0]!])).toMatchObject({ profile: { weight: 1.5 }, box: { id: 'small' } });
+    expect(packCart(runtime, [{ sku: 'SKU-A', quantity: 5 }])).toBeUndefined();
+    expect(packCart(runtime, [{ sku: 'SKU-A', quantity: 1 }, { sku: 'MISSING', quantity: 1 }])).toBeUndefined();
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ subtotal_cents: 125 }));
+    const { choices } = await quoteShipping(config, runtime, { ...input, items }, fetcher);
+    const shippingGrant = choices[0]!.grant;
+    expect((await selectedShipping(config, runtime, { ...input, items: [...items].reverse(), shippingGrant })).quote.box)
+      .toMatchObject({ id: 'large' });
+    const changed = shippingRuntime({ ...boxes, SHIPPING_PACKAGE_PROFILES: JSON.stringify({ ...profiles,
+      'SKU-B': { ...profiles['SKU-B'], length_cm: 17 } }) }, 'local');
+    await expect(selectedShipping(config, changed, { ...input, items, shippingGrant })).rejects.toThrow('quote_changed');
+    await expect(selectedShipping(config, runtime, { ...input, items: items.slice(1), shippingGrant })).rejects.toThrow('quote_changed');
+  });
+
+  it('distinguishes verified non-submission, provider denial, uncertain creation and rate limits', async () => {
+    const skydropxEnv = { SKYDROPX_CLIENT_ID: 'fixture', SKYDROPX_CLIENT_SECRET: 'fixture', SKYDROPX_ORIGIN_JSON: JSON.stringify({ ...address,
+      street1: 'Origen sintético', name: 'Remitente', company: 'QA', phone: '5555550100', email: 'sender@example.invalid', reference: 'Pruebas' }) };
+    const auth = () => Response.json({ access_token: 'synthetic-access-token', expires_in: 7200 });
+    const rate = { id: operation, carrier: 'example', name: 'QA', service: 'Synthetic', cents: 100, days: 1 };
+    const create = (fetcher: typeof fetch) => skydropx(skydropxEnv, 'test', fetcher)!.create(rate, packageProfile(profile),
+      { name: 'Prueba', email: 'buyer@example.invalid', phone: '5555550123' }, address);
+    const stop = vi.fn<typeof fetch>().mockRejectedValue(new Error('OAuth unreachable'));
+    await expect(create(stop)).rejects.toMatchObject({ evidence: 'not_submitted' });
+    expect(stop).toHaveBeenCalledTimes(1);
+    await expect(create(vi.fn<typeof fetch>().mockResolvedValueOnce(auth()).mockResolvedValueOnce(new Response(null, { status: 401 }))))
+      .rejects.toBeInstanceOf(ShipmentRejected);
+    await expect(create(vi.fn<typeof fetch>().mockResolvedValueOnce(auth()).mockRejectedValueOnce(new Error('No create response'))))
+      .rejects.not.toBeInstanceOf(ShipmentRejected);
+    const limitedFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(auth()).mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'retry-after': '480' } }));
+    await expect(skydropx(skydropxEnv, 'test', limitedFetch)!.lookup(operation)).rejects.toMatchObject({ retrySeconds: 480 });
+    expect(new ShippingRateLimited(60)).not.toBeInstanceOf(ShipmentRejected);
   });
 
   it('uses the Skydropx test host and serializes documented OAuth and quotation inputs', async () => {

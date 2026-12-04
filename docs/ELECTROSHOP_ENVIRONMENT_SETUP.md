@@ -4,12 +4,12 @@ Copia `web/.env.electroshop.example` a `web/.env` o usa el mecanismo local de Ne
 
 | Variable | Propósito | Requerida | Acceso | Origen | Ubicación local | Ámbito Netlify | Prueba y producción | Si falta |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `PUBLIC_CATALOG_MODE` | Fuente del catálogo | Requerida | Pública | Operador | `web/.env` | Build | `demo` local. `supabase` cuando se autorice | Catálogo DEMO |
+| `PUBLIC_CATALOG_MODE` | Fuente del catálogo | Requerida | Pública | Operador | `web/.env` | Build y Functions para el rebuild | `demo` local. `supabase` cuando se autorice | Catálogo DEMO |
 | `PUBLIC_SUPABASE_URL` | Origen del API para RLS | Condicional | Pública | Supabase API Settings | `web/.env` | Build | Proyecto de cada ambiente | Modo Supabase no disponible |
 | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Clave cliente protegida por RLS | Condicional | Pública | Supabase API Keys | `web/.env` | Build | Publishable del ambiente | Modo Supabase no disponible |
 | `PUBLIC_SITE_URL` | Origen canónico HTTPS | Condicional | Pública | Dominio verificado en Netlify | `web/.env` | Build y Functions | Separar staging y producción | Sin canónicos ni indexación y ventas live cerradas |
 | `PUBLIC_SITE_NAME` | Nombre de metadatos | Opcional | Pública | Operador | `web/.env` | Build | Nombre público autorizado | Electro Shop |
-| `PUBLIC_INDEXING_ENABLED` | Consentimiento operativo para indexar | Opcional | Pública | Operador | `web/.env` | Build | Solo contexto de producción aprobado | Noindex y sitemap vacío |
+| `PUBLIC_INDEXING_ENABLED` | Consentimiento operativo para indexar | Opcional | Pública | Operador | `web/.env` | Build y Functions para el rebuild | Solo contexto de producción aprobado | Noindex y sitemap vacío |
 | `APP_BASE_URL` | Origen confiable de Functions y callbacks | Requerida para comercio | Servidor | Sitio Netlify o loopback local | `web/.env` | Build y Functions | Loopback local y HTTPS externo | Functions comerciales cerradas |
 | `COMMERCE_SUPABASE_URL` | Origen de Supabase para Functions | Condicional | Servidor | Supabase API Settings | `web/.env` | Functions | Loopback local y HTTPS externo | Comercio cerrado |
 | `COMMERCE_SUPABASE_PUBLISHABLE_KEY` | Clave para verificar sesión en Functions | Condicional | Servidor | Supabase API Keys | `web/.env` | Functions | Publishable del ambiente | Comercio cerrado |
@@ -67,3 +67,16 @@ Copia `web/.env.electroshop.example` a `web/.env` o usa el mecanismo local de Ne
 | `OPERATIONS_APPROVED` | Configuración operativa revisada | Opcional | Servidor | Titular del comercio | `web/.env` | Functions | Solo tras revisión operativa | Estado de operación pendiente |
 
 Los valores opcionales de ejemplo vacíos se deben omitir cuando la guía lo indique. En particular, una entrega manual requiere un entero explícito en MXN centavos. Los proveedores locales no necesitan credenciales externas. [Envíos](CP012_SHIPPING_SETUP.md) · [Notificaciones](CP013_NOTIFICATION_SETUP.md) · [Dominio](CP014_DOMAIN_SETUP.md) · [Políticas](CP014_PRIVACY_AND_POLICIES.md)
+# Variables adicionales de la revisión CP-012–014
+
+Usa la [plantilla consolidada](../web/.env.electroshop.example). Las tres activaciones nuevas tienen valor predeterminado `false`. Configura claves distintas de 32 a 512 caracteres para cada worker y almacénalas en el entorno de Functions. El sitio DEMO funciona con las variables nuevas vacías.
+
+| Variables del servidor | Configuración |
+| --- | --- |
+| `SHIPPING_PACKAGING_PROFILES` | Arreglo JSON de cajas verificadas. Cada objeto declara `id`, `inner_cm` y `outer_cm` como [largo, ancho, alto], `tare_g`, `max_g` de peso bruto y `package_type` de Carta Porte. Verifica la protección de cada artículo en `SHIPPING_PACKAGE_PROFILES` antes de autorizar el apilado. |
+| `SHIPPING_TRACKING_WORKER_ENABLED`, `SHIPPING_TRACKING_WORKER_SECRET` | Invocación protegida de `/.netlify/functions/shipping-tracking-worker`. Hereda proveedor y entorno de la configuración de paquetería. |
+| `TRACKING_RECOVERY_ENABLED`, `TRACKING_RECOVERY_KEY`, `TRACKING_RECOVERY_MINUTES`, `TRACKING_RECOVERY_WORKER_SECRET` | Genera una clave independiente de 32 bytes aleatorios en 64 caracteres hexadecimales. La vigencia va de 5 a 30 minutos y el valor predeterminado es 15. El límite fijo es ocho operaciones por IP y tres solicitudes por referencia cada minuto, además de dos minutos entre solicitudes válidas para un mismo pedido. |
+| `TRACKING_RECOVERY_MAIL_NO_TRACKING_CONFIRMED` | Cambia a `true` tras comprobar que la cuenta Resend desactiva el seguimiento de aperturas y clics del dominio remitente. El correo de recuperación usa `EMAIL_FROM` y los datos de Resend existentes. Localmente usa `EMAIL_PROVIDER=mock`. |
+| `CATALOG_REFRESH_ENABLED`, `CATALOG_REFRESH_SECRET`, `NETLIFY_CATALOG_BUILD_HOOK` | Configura un hook dedicado a la rama de producción con el formato oficial `https://api.netlify.com/build_hooks/<id>`, sin parámetros. El endpoint exige el mismo entorno elegible para indexación que Astro y modo comercial live aprobado. |
+
+Los tres workers reciben `POST` con `Authorization: Bearer <secreto correspondiente>` desde un proceso de confianza. La invocación de recuperación es `/.netlify/functions/tracking-recovery-worker` y la del catálogo es `/.netlify/functions/catalog-refresh`. Conserva las credenciales fuera de las URL, el navegador, los registros y el entorno del build. La revisión local no configura schedulers ni hooks externos. [Operación y contingencias](CP012_014_REVIEW_CORRECTIONS.md)

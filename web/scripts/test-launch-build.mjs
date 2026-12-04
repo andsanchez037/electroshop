@@ -8,6 +8,7 @@ import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 import { chromium } from 'playwright-core';
 import axe from 'axe-core';
+import { businessProfile, publishedPolicyDigests } from '../src/data/business.ts';
 
 const keys = ['privacidad','terminos','envios','devoluciones','cancelaciones','garantias','contacto'];
 const origin = 'https://shop.example.invalid';
@@ -75,7 +76,15 @@ try {
   const seo = await read(production, 'sitemap.xml');
   assert.match(seo, /QA-SEO-VERIFIED/);
   assert.doesNotMatch(seo, /QA-SEO-REFERENCE|\/admin|\/checkout|\/pedido|\/producto\?/);
-  for (const privatePage of ['admin','checkout','carrito','pedido','pedido/retorno','producto']) assert.match(await read(production, privatePage + '/index.html'), /noindex, nofollow/);
+  for (const privatePage of ['admin','checkout','carrito','pedido','pedido/retorno','pedido/recuperar','producto']) {
+    assert.match(await read(production, privatePage + '/index.html'), /noindex, nofollow/);
+  }
+  const business = businessProfile(approved);
+  const checkout = await read(production, 'checkout/index.html');
+  const hashes = Object.values(await publishedPolicyDigests(business.policies, business));
+  assert.match(checkout, /publishedDigests/);
+  assert.ok(hashes.every(hash => checkout.includes(hash)));
+  assert.match(await read(production, '_headers'), /\/pedido\/\*\s+Cache-Control: private, no-store\s+Referrer-Policy: no-referrer\s+X-Robots-Tag: noindex, nofollow/);
   assert.match(await read(production, 'index.html'), /"@type":"Organization"/);
 
   demoServer = createServer(async (request, response) => {

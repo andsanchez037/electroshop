@@ -12,7 +12,8 @@ const progress: Record<string, string[]> = {
 const labels: Record<string, string> = { ...shippingLabels, register: 'Registrar envío manual', dispatch: 'Confirmar despacho físico',
   deliver: 'Confirmar entrega', exception: 'Registrar incidencia de entrega', return: 'Confirmar devolución al remitente', pickup: 'Confirmar recolección' };
 
-interface CarrierShipment { selected: boolean; service: string; carrier: string; available: boolean; status: string | null; provider_id: string | null; label_available: boolean }
+interface CarrierShipment { selected: boolean; service: string; carrier: string; available: boolean; status: string | null; provider_id: string | null;
+  label_available: boolean; rejection?: string | null; rejected_operation?: string | null; rate_expired?: boolean }
 const dimensions = [['weight_g', 'Peso (g)', 100000], ['length_cm', 'Largo (cm)', 300], ['width_cm', 'Ancho (cm)', 300], ['height_cm', 'Alto (cm)', 300]] as const;
 
 export default function ManualFulfillment({ order, blocked, refresh, ...props }: WorkspaceProps & {
@@ -28,6 +29,7 @@ export default function ManualFulfillment({ order, blocked, refresh, ...props }:
   const update = useAdminWrite(props, () => { query.retry(); carrierQuery.retry(); refresh(); });
   const shipment = query.result;
   const carrier = carrierQuery.result;
+  const rejectedOperation = carrier?.rejected_operation;
   const eligible = !blocked && !order.exception && order.payment === 'approved' && order.fulfillment === 'ready_for_dispatch';
   const options = shipment ? progress[shipment.status] ?? (eligible && shipment.status === 'ready' ? ['dispatch'] : [])
     : eligible && carrier && !carrier.selected ? [order.delivery_method === 'pickup' ? 'pickup' : 'register'] : [];
@@ -102,10 +104,19 @@ export default function ManualFulfillment({ order, blocked, refresh, ...props }:
       {!carrier.available && <p className="notice">Configura el proveedor de paquetería para operar este servicio.</p>}
       {carrier.status === 'financial_hold' && <p className="notice">La paquetería registró un envío. Revisa la incidencia financiera antes de continuar.</p>}
       {carrier.available && <>
-        {eligible && !carrier.status && <button className="button secondary" disabled={update.busy} onClick={() => void update.submit({
-          action: 'carrier_create', reference: order.reference }, result => (result as { status?: string }).status === 'financial_hold'
-            ? 'La paquetería aceptó la solicitud y el envío quedó en revisión financiera.' : 'Envío registrado. Consulta si la guía ya está disponible.')}>Crear envío de paquetería</button>}
-        {['requested', 'review', 'financial_hold'].includes(carrier.status ?? '') && <form className="commerce-filter" onSubmit={reconcile}>
+        {eligible && !carrier.status && !carrier.rate_expired && <button className="button secondary" disabled={update.busy} onClick={() => void update.submit({
+          action: 'carrier_create', reference: order.reference }, result => {
+          const status = (result as { status?: string }).status;
+          if (status === 'rejected') return 'La solicitud fue rechazada antes de crear el envío.';
+          if (status === 'financial_hold') return 'La paquetería aceptó la solicitud y el envío quedó en revisión financiera.';
+          return 'Envío registrado. Consulta si la guía ya está disponible.';
+        })}>Crear envío de paquetería</button>}
+        {carrier.rejection && <div><p>El transportista no aceptó la creación. Conserva el intento en el historial y vuelve a cotizar.</p>
+          {eligible && rejectedOperation && <button className="button secondary" disabled={update.busy} onClick={() => void update.submit({
+            action: 'carrier_release', reference: order.reference, rejectedOperation },
+          'Intento archivado. Cotiza de nuevo para preparar otro envío.')}>Archivar intento rechazado</button>}
+        </div>}
+        {!carrier.rejection && ['requested', 'review', 'financial_hold'].includes(carrier.status ?? '') && <form className="commerce-filter" onSubmit={reconcile}>
           <p>Verifica el envío en el proveedor y captura su identificador para conciliar.</p>
           <div><label htmlFor="provider-shipment-id">Identificador de envío</label><input id="provider-shipment-id" name="provider_id"
             defaultValue={carrier.provider_id ?? ''} required maxLength={36} /></div>

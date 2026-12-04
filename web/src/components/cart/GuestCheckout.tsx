@@ -67,7 +67,8 @@ export function SaveTrackingLink({ token }: { token: string }) {
   </div>;
 }
 
-function GuestCheckout({ settings }: { settings: Settings }) {
+function GuestCheckout({ settings, publishedVersions, publishedDigests }: { settings: Settings;
+  publishedVersions?: PolicySet['versions']; publishedDigests?: PolicySet['publishedDigests'] }) {
   const [method, setMethod] = useState(settings.pickup ? 'pickup' : 'manual');
   const [review, setReview] = useState<{ signature: string; quote: Quote; method: string }>();
   const [rateId, setRateId] = useState('');
@@ -126,7 +127,7 @@ function GuestCheckout({ settings }: { settings: Settings }) {
         action: 'start', token: capability.token, key: capability.key, items, method, total: totalCents, ...details,
         ...(selectedRate ? { shippingGrant: selectedRate.grant } : {}),
         ...(settings.whatsapp && method !== 'pickup' && fields.get('whatsapp_consent') ? { whatsappConsent: true } : {}),
-        ...(settings.policies ? { policy: { versions: settings.policies.versions, terms: fields.has('terms'),
+        ...(settings.policies ? { policy: { versions: settings.policies.fixture ? settings.policies.versions : publishedVersions, publishedDigests, terms: fields.has('terms'),
           privacy: fields.has('privacy'), marketing: fields.has('marketing') } } : {}),
       });
       setPayment({ reference: result.reference, token: capability.token });
@@ -224,7 +225,7 @@ function GuestCheckout({ settings }: { settings: Settings }) {
   </>;
 }
 
-export default function CheckoutEntry({ publishedVersions }: { publishedVersions?: PolicySet['versions'] } = {}) {
+export default function CheckoutEntry({ publishedVersions, publishedDigests }: { publishedVersions?: PolicySet['versions']; publishedDigests?: PolicySet['publishedDigests'] } = {}) {
   const [settings, setSettings] = useState<Settings>();
   useEffect(() => {
     let active = true;
@@ -232,9 +233,10 @@ export default function CheckoutEntry({ publishedVersions }: { publishedVersions
     return () => { active = false; };
   }, []);
   if (!settings) return <p role="status">Consultando opciones del pedido…</p>;
-  if (settings.policies && !settings.policies.fixture && !policyKeys.every(key => settings.policies?.versions[key] === publishedVersions?.[key])) {
+  if (settings.policies && !settings.policies.fixture && !policyKeys.every(key => settings.policies?.versions[key] === publishedVersions?.[key]
+    && Boolean(publishedDigests?.[key]) && settings.policies?.publishedDigests?.[key] === publishedDigests?.[key])) {
     return <p role="alert" className="notice">Las condiciones publicadas se están actualizando. Tu carrito se conserva. Intenta más tarde.</p>;
   }
-  if (settings.enabled) return <GuestCheckout settings={settings} />;
+  if (settings.enabled) return <GuestCheckout settings={settings} publishedVersions={publishedVersions} publishedDigests={publishedDigests} />;
   return <><p className="notice checkout-notice">Simulación. No se realizará ningún cobro ni se registrará un pedido real.</p><Checkout /></>;
 }

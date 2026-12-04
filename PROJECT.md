@@ -1,6 +1,6 @@
 # Electro Shop — PROJECT.md (fuente de verdad para Codex)
 
-**Actualización:** 2 de diciembre de 2026 · **Estado:** CP-007 publicado en `d51227e`. CP-008 a CP-014 cuentan con validación local y queda pendiente la aceptación externa. Checkout comercial deshabilitado. [Matriz de aceptación](docs/CP012_014_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md) · [Continuidad comercial](docs/CP011_COMMERCIAL_CHECKPOINT.md)
+**Actualización:** 3 de diciembre de 2026 · **Estado:** CP-007 publicado en `d51227e`. CP-008 a CP-014 cuentan con validación local. La revisión R-03–R-08 se entrega al orquestador para revisión independiente. Checkout comercial deshabilitado. [Correcciones CP-012–014](docs/CP012_014_REVIEW_CORRECTIONS.md) · [Matriz de aceptación](docs/CP012_014_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md)
 
 **Propósito:** preparar una tienda electrónica especializada en componentes, placas de desarrollo, herramientas y soluciones de energía. El catálogo, los precios y las existencias actuales son de referencia. El checkout conserva el modo simulado hasta la aprobación de las fases transaccionales.
 

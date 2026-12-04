@@ -6,6 +6,7 @@ import { normalizedObservation, type PaymentRuntime } from './checkout-pro.ts';
 import { paymentIdPattern, referencePattern } from './mercado-pago.ts';
 import { adminShippingRates, adminShippingSelection, evidencePayload, type ShippingClaim, type ShippingRuntime } from './shipping.ts';
 import { launchReadiness, retentionDays } from './launch-readiness.ts';
+import { ShipmentRejected } from './shipping-provider.ts';
 
 const reads = new Set(['overview', 'orders', 'detail', 'inventory', 'movements', 'payments', 'customers']);
 const writes = new Set(['prepare', 'ready_dispatch', 'cancel', 'flag_review', 'note', 'refund_request', 'reconcile']);
@@ -156,13 +157,15 @@ async function carrierOperation(config: Config, runtime: ShippingRuntime | undef
     throw new Failure(503, 'shipping_provider_unavailable');
   }
   const { provider } = runtime;
+  if (action === 'carrier_release') return request('release', {}, string(input.rejectedOperation, uuid));
   if (action === 'carrier_create') {
     const claim = record(await request('claim')) as unknown as ShippingClaim;
     if (!claim.send) throw new Failure(409, 'shipping_review');
     try {
       const evidence = await provider.create(claim.rate, claim.profile, claim.contact, claim.address);
       return await request('complete', evidencePayload(evidence));
-    } catch {
+    } catch (error) {
+      if (error instanceof ShipmentRejected) return request('failed', { rejection: error.evidence });
       await request('failed').catch(() => undefined);
       throw new Failure(503, 'shipping_review');
     }

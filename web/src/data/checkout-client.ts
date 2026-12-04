@@ -24,7 +24,7 @@ export class CheckoutError extends Error {
   constructor(readonly code: string, readonly status: number) { super(code); }
 }
 
-export async function checkoutRequest<T>(endpoint: 'commercial-checkout' | 'crear-pago', payload: object): Promise<T> {
+export async function checkoutRequest<T>(endpoint: 'commercial-checkout' | 'crear-pago' | 'tracking-recovery', payload: object): Promise<T> {
   const response = await fetch('/.netlify/functions/' + endpoint, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'same-origin', body: JSON.stringify(payload),

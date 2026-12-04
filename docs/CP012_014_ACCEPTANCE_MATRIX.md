@@ -1,5 +1,7 @@
 # Aceptación local CP-012–014
 
+## Validación de los checkpoints antes de la revisión
+
 | Criterio | Estado | Evidencia |
 | --- | --- | --- |
 | CP-012 · Cotización, total protegido, guía privada, despacho, entrega, recogida | PASS_LOCAL | Edge/axe integrado, 53 pgTAP en ambos recorridos de migración y tests de adaptadores |
@@ -12,3 +14,16 @@
 | Operación alojada, sandbox de proveedores y dominio | BLOCKED_EXTERNAL | Requiere cuentas, credenciales y procedimientos del titular. [Checklist externo](COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md) |
 | Publicación, migraciones remotas e inicio de operación real | BLOCKED_AUTHORIZATION | Autorización y aceptación separadas. [CP-015](ELECTROSHOP_CP015_READINESS.md) |
 | Validación jurídica y fiscal de políticas | BLOCKED_EXTERNAL | Textos de preparación y esquema configurables. [Privacidad y políticas](CP014_PRIVACY_AND_POLICIES.md) |
+
+## Revisión independiente R-03–R-08
+
+| Hallazgo | Estado | Criterio local | Evidencia |
+| --- | --- | --- | --- |
+| R-03 | PASS_LOCAL | Conservar intentos, conciliar creación incierta y permitir una nueva tarifa solo con rechazo confirmado | pgTAP, mocks de Skydropx y reintentos concurrentes desde Edge |
+| R-04 | PASS_LOCAL | Validar caja, peso, artículos, vigencia y total | Vitest, carrera de inventario de varios SKU y checkout de dos unidades en Edge |
+| R-05 | PASS_LOCAL | Recuperar acceso privado con solicitud indistinguible, entrega cifrada y canje intencional de un solo uso | Vitest, pgTAP, vista previa y canje concurrente en Edge con correo simulado |
+| R-06 | PASS_LOCAL | Proteger el reclamo concurrente, reintentos y avance de estados de envío y conservar los pagos | pgTAP, proveedor simulado, dos workers y actualización manual en Edge |
+| R-07 | PASS_LOCAL | Solicitar un build por cambios en catálogo indexable con una pausa entre intentos y staging protegido | pgTAP, hook simulado y builds DEMO, staging y producción sintética |
+| R-08 | PASS_LOCAL | Vincular aceptación con versiones y huellas del build y preservar recibos históricos y fixtures | Vitest, pgTAP, migración desde el CP-014 anterior y comprobación de las huellas estáticas |
+
+Consulta los resultados del commit en el registro y la evidencia incluida en el paquete de esta revisión. El contrato desplegado, el correo, la paquetería, el hook y la programación quedan pendientes de aceptación externa. [Cambios y reproducción](CP012_014_REVIEW_CORRECTIONS.md) · [Registro](ESTADO.md)
