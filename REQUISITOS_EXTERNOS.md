@@ -1,5 +1,9 @@
 # REQUISITOS_EXTERNOS.md — Lo que debes preparar fuera de Codex
 
+**CP-008 a CP-011.** El operador debe autorizar staging y facilitar acceso de prueba. La operación real requiere datos de catálogo y stock verificados, entrega e impuestos aprobados, políticas comerciales y una autorización de lanzamiento separada. [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md) · [Checklist externo](docs/COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md)
+
+**CP-008.** Para habilitar fotografías, el operador debe autorizar un entorno Cloudinary, configurar secretos en Netlify Functions, aprobar la migración del entorno correspondiente y entregar fotos y datos técnicos comprobados por SKU. La aplicación local no requiere credenciales reales para las pruebas con proveedor simulado. [Checklist de variables, publicación y recuperación](docs/CP008_EXTERNAL_SETUP.md)
+
 **Vigencia comercial desde CP-007.** La marca pública es Electro Shop y el escaparate se trabaja en local. Para CP-008 el operador deberá aportar fotos verificadas por SKU y por ángulo, derechos de uso, texto alternativo, especificaciones de origen y datos comerciales aprobados. Las cuentas, envíos, pagos, privacidad y políticas de lanzamiento corresponden a las fases autorizadas del [plan comercial](PROJECT.md#plan-comercial).
 
 Las secciones siguientes registran la preparación del MVP académico concluido en CP-006.
@@ -117,3 +121,6 @@ PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_TU_CLAVE_PUBLICABLE
 - Codex en Plus y selección de modelo: https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan y https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex
 - Supabase: https://supabase.com/pricing ; https://supabase.com/docs/guides/getting-started/api-keys ; https://supabase.com/docs/guides/database/secure-data
 - Netlify: https://www.netlify.com/pricing/ ; https://docs.netlify.com/build/configure-builds/overview/
+# Continuidad externa CP-012–014
+
+El titular debe autorizar los ambientes y verificar la configuración de Skydropx, Resend y WhatsApp opcional. También debe completar identidad, soporte, textos legales, condiciones comerciales y dominio antes de solicitar la aceptación externa. El orden de responsabilidades y criterios está en [Preparación para CP-015](docs/ELECTROSHOP_CP015_READINESS.md). Los adaptadores locales conservan checkout DEMO y usan datos sintéticos.

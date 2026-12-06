@@ -3,24 +3,72 @@ import '../styles/global.css';
 import '../styles/shopping.css';
 import CartDrawer from '../components/cart/CartDrawer';
 import { categories } from '../data/catalog';
-interface Props { title: string; description: string }
-const { title, description } = Astro.props;
+import { policyKeys, policyNames, policyRoute } from '../data/business';
+import { jsonLd, publicIndexPath, site, siteUrl } from '../data/site-seo';
+interface Props { title: string; description: string; indexable?: boolean; socialImage?: string; schema?: object[]; socialType?: string }
+const { title, description, indexable = true, socialImage, schema = [], socialType = 'website' } = Astro.props;
 const path = Astro.url.pathname;
+const qualifies = site.index && indexable && publicIndexPath(path);
+const canonical = publicIndexPath(path) ? siteUrl(path) : undefined;
+const fullTitle = `${title} | ${site.name}`;
+const structured = qualifies ? [...schema] : [];
+if (qualifies && path === '/' && site.origin) structured.push({ '@context': 'https://schema.org', '@type': 'Organization',
+  name: site.name, url: site.origin, logo: new URL('/favicon.svg', site.origin).href });
 const isCurrent = (route: string) => (route === '/' ? path === '/' : path.startsWith(route)) ? 'page' : undefined;
 ---
 <!doctype html>
 <html lang="es-MX">
   <head>
     <meta charset="UTF-8" />
+    <script is:inline>
+      (() => {
+        const key = 'electroshop-theme';
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        let preference = 'light';
+        try {
+          const saved = localStorage.getItem(key);
+          if (saved === 'light' || saved === 'dark' || saved === 'system') preference = saved;
+        } catch { /* Storage can be unavailable in private contexts. */ }
+        const paint = () => {
+          const dark = preference === 'dark' || (preference === 'system' && system.matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121212' : '#f9f9f8');
+        };
+        paint();
+        system.addEventListener('change', paint);
+        document.addEventListener('DOMContentLoaded', () => {
+          const selector = document.getElementById('site-theme');
+          if (!selector) return;
+          selector.value = preference;
+          paint();
+          selector.addEventListener('change', () => {
+            preference = selector.value;
+            try { localStorage.setItem(key, preference); } catch { /* Keep the in-memory preference. */ }
+            paint();
+          });
+        }, { once: true });
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    {(path.startsWith('/admin') || path.startsWith('/checkout') || path.startsWith('/carrito')) && <meta name="robots" content="noindex, nofollow" />}
+    {!qualifies && <meta name="robots" content="noindex, nofollow" />}
+    {(path.startsWith('/pedido') || path.startsWith('/checkout')) && <meta name="referrer" content="no-referrer" />}
     <meta name="theme-color" content="#F9F9F8" />
-    <meta property="og:title" content={`${title} | Electro Shop`} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={socialType} />
+    <meta property="og:locale" content="es_MX" />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {socialImage && qualifies && <meta property="og:image" content={socialImage} />}
+    <meta name="twitter:card" content={socialImage && qualifies ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    {socialImage && qualifies && <meta name="twitter:image" content={socialImage} />}
+    {structured.map(entry => <script is:inline type="application/ld+json" set:html={jsonLd(entry)} />)}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>{title} | Electro Shop</title>
+    <title>{fullTitle}</title>
   </head>
   <body>
     <a href="#contenido" class="skip-link">Saltar al contenido</a>
@@ -32,7 +80,13 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
           <input id="site-search" type="search" name="q" placeholder="Buscar productos o SKU" />
           <button type="submit" aria-label="Buscar en el catálogo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
         </form>
-        <CartDrawer client:load current={path.startsWith('/carrito')} />
+        <div class="header-tools">
+          <label class="sr-only" for="site-theme">Tema</label>
+          <select id="site-theme" class="theme-selector" aria-label="Tema">
+            <option value="light">Claro</option><option value="dark">Oscuro</option><option value="system">Sistema</option>
+          </select>
+          <CartDrawer client:load current={path.startsWith('/carrito')} />
+        </div>
       </div>
       <nav class="container main-nav" aria-label="Navegación principal">
         <a href="/catalogo" aria-current={isCurrent('/catalogo')}>Catálogo</a>
@@ -55,7 +109,10 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
           <a href="/acerca">Acerca de Electro Shop</a>
           <a href="/admin">Administración</a>
         </nav>
-        <p class="footer-notice">Precios y existencias de referencia. Las compras aún no están habilitadas.</p>
+        <nav aria-label="Políticas y atención">
+          {policyKeys.map(key => <a href={policyRoute(key)} aria-current={isCurrent(policyRoute(key))}>{policyNames[key]}</a>)}
+        </nav>
+        <p class="footer-notice">El catálogo distingue las fichas de referencia de los productos verificados.</p>
       </div>
     </footer>
   </body>

@@ -1,0 +1,11 @@
+# CP-014 · Entrega local
+
+- Origen HTTPS validado y compartido en metadatos, callbacks y enlaces comerciales. El contenido estático usa canónicos, Open Graph, tarjetas sociales, sitemap y robots. Staging, rutas privadas, APIs y fichas de referencia se mantienen fuera del índice.
+- Siete páginas de políticas reutilizan el layout y los temas de la tienda. En entornos sin aprobación se presentan como borradores. El checkout valida las versiones vigentes, guarda aceptación y mantiene separado el consentimiento de marketing.
+- `20261203040205_privacy_policy_launch_controls.sql` versiona políticas, evidencia de pedidos y solicitudes privadas. El retiro de contacto requiere configuración y autorización operativa y preserva la evidencia comercial. La vista Lanzamiento combina consultas de PostgreSQL con configuración sanitizada.
+- Desde `web/` usa `node scripts/test-launch-build.mjs` para verificar tres configuraciones de build y las siete páginas en Edge/axe. Usa el stack desechable de CP-012 con todas las migraciones y ejecuta `node scripts/test-checkout-browser.mjs --admin --shipping --notifications --launch`. La prueba integrada usa únicamente pagos, guías y mensajes simulados. [Configuración completa](ELECTROSHOP_ENVIRONMENT_SETUP.md)
+
+- `PASS_LOCAL` en check, lint, 175 Vitest, seed, build DEMO, 277 pgTAP base y 53/29/23 pgTAP de los tres checkpoints en los recorridos limpio y de actualización. Pasaron las carreras de pago e inventario y el asesor local de seguridad sin hallazgos de nivel `warn` o superior.
+- `PASS_LOCAL` en Edge/axe para DEMO, compras sintéticas, temas, Auth, medios, despacho, recolección, entrega, workers y privacidad. Dos auditorías npm en línea reportaron cero vulnerabilidades.
+- `PASS_STATIC` en indexación y datos estructurados. El build del escaparate DEMO produjo 593 420 bytes de JavaScript sin comprimir repartidos en chunks. La ejecución local observada de los tres builds aislados tardó 6,6 s, 6,8 s y 8,6 s, respectivamente. El resultado refleja esa máquina y esa ejecución.
+- `BLOCKED_EXTERNAL` para dominio, proveedores y revisión legal/fiscal. El informe de preparación describe las evidencias del propietario y del operador. [Preparación para CP-015](ELECTROSHOP_CP015_READINESS.md)

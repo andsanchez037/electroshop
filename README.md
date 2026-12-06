@@ -1,8 +1,32 @@
-﻿# Electro Shop · escaparate de electrónica
+# Electro Shop · escaparate de electrónica
+
+La corrección logística CP-015 vincula cada tarifa con una huella del origen y exige recotizar pedidos anteriores o tarifas con origen cambiado. La actualización manual y el worker comparten un lease y la pausa indicada por el proveedor. Para verificarlo desde `web/`, ejecuta `npm.cmd test` y `node scripts/test-commercial-migrations.mjs --isolated-qa` con el proyecto Supabase de QA local iniciado.
 
 CP-007 prepara el escaparate comercial de Electro Shop. Incluye catálogo de referencia, ficha por SKU, carrito lateral, checkout simulado y administración mediante Supabase Auth. El checkout no cobra, genera pedidos reales ni guarda datos de entrega. CP-006 conserva la evidencia del MVP aceptado y publicado. [Checkpoint CP-007](docs/CP007_CHECKPOINT.md) · [Historial CP-006](docs/CP006_CHECKPOINT.md)
 
 Para probar CP-007, inicia el sitio en modo `demo` desde `web/`. Abre Inicio, elige una categoría, cambia el orden del catálogo y abre una ficha. Agrega una pieza, ajusta la cantidad en el panel lateral y usa Escape para cerrarlo y regresar al control anterior. Abre el carrito completo y completa la simulación con datos de ejemplo. [Guía de reproducción](docs/CP007_CHECKPOINT.md) · [Entrega final y capturas](docs/CP007_HANDOFF.md)
+
+CP-008 agrega ficha comercial, temas claro/oscuro/sistema y administración de fotografías en la rama local. Para el catálogo Supabase, usa un stack desechable con la migración CP-008 aplicada. Para probar la Function sin Cloudinary, ejecuta las pruebas de medios con transporte simulado. [Handoff y comandos](docs/CP008_HANDOFF.md) · [Configuración externa](docs/CP008_EXTERNAL_SETUP.md)
+
+CP-009 incorpora pedidos privados, reserva transaccional e inventario verificable con Functions locales. El checkout conserva la simulación por defecto. [Arquitectura y pruebas](docs/CP009_HANDOFF.md)
+
+CP-010 agrega checkout invitado, pago alojado y seguimiento privado mediante enlace. La simulación se conserva sin habilitación comercial del servidor. Desde `web/`, ejecuta `node scripts/test-checkout-browser.mjs` para probar el flujo con Supabase local y un proveedor simulado. [Entrega](docs/CP010_HANDOFF.md) · [Configuración de Mercado Pago](docs/CP010_MERCADOPAGO_SETUP.md)
+
+CP-011 agrega a `/admin` resumen, inventario físico, pedidos, pagos y clientes. La preparación exige pago verificado y termina en listo para despacho. Para repetir el recorrido local con datos sintéticos, aplica las migraciones al Supabase local y ejecuta `node scripts/test-checkout-browser.mjs --admin` desde `web/`. [Entrega CP-011](docs/CP011_HANDOFF.md) · [Continuidad comercial](docs/CP011_COMMERCIAL_CHECKPOINT.md) · [Configuración externa](docs/COMMERCIAL_EXTERNAL_SETUP.md)
+
+CP-012 agrega entrega manual, recolección, paquetería, guías privadas y consulta de seguimiento. La paquetería conserva su activación independiente. El checkout DEMO funciona sin credenciales. El flujo sintético usa `node scripts/test-checkout-browser.mjs --admin --shipping` desde `web/` con un Supabase desechable. [Reproducción de pruebas](docs/CP012_HANDOFF.md) · [Configuración de Skydropx](docs/CP012_SHIPPING_SETUP.md)
+
+CP-013 registra notificaciones transaccionales a partir de movimientos verificados, con correo principal y WhatsApp opcional por consentimiento. El worker y los proveedores están apagados por defecto. Usa `node scripts/test-checkout-browser.mjs --admin --shipping --notifications` para repetir la prueba local sin mensajes externos. [Pruebas y arquitectura](docs/CP013_HANDOFF.md) · [Variables y recuperación](docs/CP013_NOTIFICATION_SETUP.md)
+
+CP-014 agrega fichas estáticas elegibles para búsqueda, siete páginas de políticas, recibos versionados en checkout y solicitudes de privacidad en Lanzamiento. Usa `node scripts/test-launch-build.mjs` para validar DEMO, staging y publicación sintética, y agrega `--launch` al runner comercial para probar las políticas durante una compra simulada. [`web/.env.electroshop.example`](web/.env.electroshop.example) consolida la configuración. [Guía de variables](docs/ELECTROSHOP_ENVIRONMENT_SETUP.md) · [Entrega integrada](docs/CP012_014_FINAL_HANDOFF.md)
+
+La revisión R-03–R-08 agrega archivado de intentos rechazados, cotización de varios artículos, recuperación privada por correo, consulta de envíos y rebuild protegido, además de la huella de documentos en checkout. Desde `web/`, ejecuta `node scripts/test-commercial-migrations.mjs` y `node scripts/test-checkout-browser.mjs --admin --shipping --notifications --launch --corrections --no-screenshots` con los proyectos locales descritos en la entrega. El recorrido de correo usa una entrega simulada en memoria. [Pruebas y operación](docs/CP012_014_REVIEW_CORRECTIONS.md) · [Matriz](docs/CP012_014_ACCEPTANCE_MATRIX.md)
+
+La corrección de revisión de CP-009 a CP-011 añade comprobación de la preferencia y orden comercial, incidencias conciliables, límites consistentes de dirección y un enlace de seguimiento antes de ir al proveedor. [Handoff de correcciones](docs/CP011_CORRECTIONS_HANDOFF.md)
+
+La revisión consolidada CP-008–011 protege el vínculo del pago y su orden mercantil antes del primer asiento. Los retornos tardíos requieren coincidencia con la preferencia o referencia del pago iniciado en esa pestaña. Si no hay coincidencia, el comprador puede recuperar su pedido con el enlace privado. Desde `web/`, ejecuta `node scripts/test-commercial-migrations.mjs` con Docker y Supabase locales para reproducir la migración limpia, la actualización con datos y la carrera de pagos en bases desechables. [Handoff](docs/CP011_FINAL_REVIEW_HANDOFF.md) · [Matriz](docs/CP008_011_ACCEPTANCE_MATRIX.md) · [Checklist externo](docs/COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md)
+
+Para preparar staging, usa la guía del propietario. Checkout Pro acepta el formato documentado para el vendedor de prueba y conserva las comprobaciones de vendedor, entorno y destino sandbox. [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md)
 
 ## Ejecutar en Windows / VS Code
 

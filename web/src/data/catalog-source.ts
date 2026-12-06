@@ -1,5 +1,6 @@
 import { categories, products, type Product, type CategoryId } from './catalog';
 import { assertPublicEnvironment } from '../../scripts/public-env.mjs';
+import { parseMedia, parseSpecifications } from './commercial';
 
 export interface CatalogEnvironment {
   mode?: string;
@@ -19,7 +20,13 @@ function parseProduct(value: unknown): Product {
     || typeof row.price_cents !== 'number' || !Number.isSafeInteger(row.price_cents) || row.price_cents < 0 || row.price_cents > 2147483647
     || typeof row.stock_demo !== 'number' || !Number.isSafeInteger(row.stock_demo) || row.stock_demo < 0 || row.stock_demo > 2147483647) throw invalidData();
   return { sku: row.sku, name: row.name, description: row.description,
-    category: row.category_id as CategoryId, price_cents: row.price_cents, stock_demo: row.stock_demo };
+    category: row.category_id as CategoryId, price_cents: row.price_cents, stock_demo: row.stock_demo,
+    ...(row.catalog_status === 'reference' || row.catalog_status === 'verified' ? { catalogStatus: row.catalog_status } : {}),
+    ...(typeof row.brand === 'string' ? { brand: row.brand } : {}),
+    ...(typeof row.manufacturer_model === 'string' ? { manufacturerModel: row.manufacturer_model } : {}),
+    ...(row.product_media !== undefined ? { media: parseMedia(row.product_media) } : {}),
+    ...(row.product_specifications !== undefined ? { specifications: parseSpecifications(row.product_specifications) } : {}),
+  };
 }
 
 /** Solo lectura pública; no Auth, escrituras ni claves elevadas en CP-003A. */
@@ -47,7 +54,7 @@ export function createCatalogSource(env: CatalogEnvironment, request: typeof fet
     const pageSize = 500;
     for (let offset = 0; ;) {
       const endpoint = new URL('/rest/v1/products', base);
-      endpoint.searchParams.set('select', 'sku,name,description,price_cents,stock_demo,category_id');
+      endpoint.searchParams.set('select', 'sku,name,description,price_cents,stock_demo,category_id,catalog_status,brand,manufacturer_model,product_media(*),product_specifications(position,label,value)');
       endpoint.searchParams.set('is_active', 'eq.true');
       endpoint.searchParams.set('order', 'sku.asc');
       endpoint.searchParams.set('limit', String(pageSize));

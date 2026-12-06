@@ -3,6 +3,9 @@ import { assertPublicEnvironment } from '../../scripts/public-env.mjs';
 import { categories } from './catalog';
 import { fieldsFor, parseAdminProduct, validateProduct, type AdminCategory, type AdminProduct, type ProductDraft } from './admin-product';
 import { openAdminSessionStore } from './admin-session';
+import { requestMedia, type MediaAction } from './admin-media';
+import type { CommercialRequest } from './admin-commerce';
+import { parseSpecifications } from './commercial';
 
 export interface AdminSession { userId: string }
 export interface AdminGateway {
@@ -15,6 +18,8 @@ export interface AdminGateway {
   listCategories(): Promise<AdminCategory[]>;
   saveProduct(value: ProductDraft, id?: string): Promise<void>;
   deleteProduct(id: string): Promise<void>;
+  manageCommerce?: CommercialRequest;
+  manageMedia?(product: string, action: MediaAction, signal?: AbortSignal): Promise<unknown>;
 }
 export class AdminAccessError extends Error {
   constructor() { super('Tu sesión o permiso de administrador no está disponible. Vuelve a verificar el acceso.'); }
@@ -56,7 +61,7 @@ export function gatewayFor(client: SupabaseClient): AdminGateway {
       await requireAdmin();
       const result: AdminProduct[] = [];
       for (let offset = 0; ;) {
-        const { data, error, count } = await client.from('products').select(select, { count: 'exact' }).order('sku').range(offset, offset + 499);
+        const { data, error, count } = await client.from('products').select(select+',catalog_status,brand,manufacturer_model,product_specifications(position,label,value)', { count: 'exact' }).order('sku').range(offset, offset + 499);
         if (error) failure(error);
         if (!data || count === null || count < offset + data.length || (!data.length && count > offset)) throw new AdminOperationError('El listado no pudo cargarse completo. Reintenta.');
         result.push(...data.map(parseAdminProduct)); offset += data.length;
@@ -76,6 +81,14 @@ export function gatewayFor(client: SupabaseClient): AdminGateway {
       const checked = validateProduct(fieldsFor(value));
       if (!checked.value) throw new AdminOperationError('Revisa los campos antes de guardar.');
       await requireAdmin();
+      if (value.commercial) {
+        const { specifications, ...extra } = value.commercial;
+        const { error, data } = await client.rpc('save_commercial_product', {p_id:id ?? null,
+          p_product:{...checked.value,...extra},p_specs:parseSpecifications(specifications)});
+        if (error) failure(error);
+        if (typeof data !== 'string') throw new AdminOperationError('No se pudo confirmar el guardado.');
+        return;
+      }
       const query = id ? client.from('products').update(checked.value).eq('id', id) : client.from('products').insert(checked.value);
       const { data, error } = await query.select('id');
       if (error) failure(error);
@@ -84,8 +97,53 @@ export function gatewayFor(client: SupabaseClient): AdminGateway {
     async deleteProduct(id) {
       await requireAdmin();
       const { data, error } = await client.from('products').delete().eq('id', id).select('id');
+      if (error?.code === '23503') throw new AdminOperationError('Retira las fotos y completa las operaciones pendientes antes de eliminar el producto.');
       if (error) failure(error);
       if (data?.length !== 1) throw new AdminAccessError();
+    },
+    async manageCommerce<T>(payload: import('./admin-commerce').CommercialPayload, endpoint?: 'commercial-stock', signal?: AbortSignal) {
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session) throw new AdminAccessError();
+      const response = await fetch('/.netlify/functions/' + (endpoint ?? 'commercial-admin'), {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token },
+        body: JSON.stringify(payload), signal: signal ?? AbortSignal.timeout(15000), cache: 'no-store', referrerPolicy: 'no-referrer',
+      });
+      if (response.status === 401 || response.status === 403) throw new AdminAccessError();
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        switch (body.error) {
+          case 'commercial_admin_not_configured': case 'commercial_disabled':
+            throw new AdminOperationError('La infraestructura comercial aún no está configurada.');
+          case 'provider_unavailable':
+            throw new AdminOperationError('Proveedor de pagos no disponible. La conciliación quedó registrada para revisión.');
+          case 'payment_exception_open':
+            throw new AdminOperationError('Concilia las incidencias de pago antes de continuar con el pedido.');
+          case 'shipping_review':
+            throw new AdminOperationError('Revisa el envío en la paquetería y concilia el intento antes de continuar.');
+          case 'shipping_provider_unavailable':
+            throw new AdminOperationError('El proveedor de paquetería no está disponible para este pedido.');
+          case 'try_later':
+            throw new AdminOperationError('La consulta de paquetería está en espera. Intenta de nuevo más tarde.');
+          case 'quote_changed':
+            throw new AdminOperationError('El origen o la cotización cambió. Solicita y selecciona una tarifa nueva.');
+          case 'provider_mismatch':
+            throw new AdminOperationError('El registro verificado en el proveedor no corresponde a este pedido.');
+          case 'request_conflict':
+            throw new AdminOperationError('La operación ya se registró con otros datos. Actualiza el panel.');
+          case 'invalid_input':
+            throw new AdminOperationError('La operación no es válida con los datos o el estado actual. Revisa las cantidades y los filtros.');
+          case 'not_found':
+            throw new AdminOperationError('No se encontró el registro solicitado.');
+          default:
+            throw new AdminOperationError('No pudimos completar la operación comercial. Intenta de nuevo.');
+        }
+      }
+      return (endpoint ? { result: body } : body) as { result: T; provider?: boolean };
+    },
+    async manageMedia(product, action, signal) {
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session) throw new AdminAccessError();
+      return requestMedia(product,action,data.session.access_token,signal);
     },
   };
 }

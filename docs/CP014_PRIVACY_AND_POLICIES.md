@@ -1,0 +1,19 @@
+# CP-014 · Privacidad y políticas comerciales
+
+## Revisión legal y operativa pendiente
+
+La revisión consultó la Ley Federal de Protección al Consumidor vigente, incluida la contratación electrónica del artículo 76 Bis y las garantías, y la Ley Federal de Protección de Datos Personales en Posesión de los Particulares vigente. También consultó los criterios de monitoreo de tiendas virtuales de Profeco para identidad, contacto, precio total, características, privacidad y condiciones de envío y cancelación. El titular y sus revisores deben adaptar los textos a la operación, productos y proveedores que realmente se autoricen. [Ley de protección al consumidor](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf) · [Ley de datos personales](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf) · [Monitoreo de Profeco](https://burocomercial.profeco.gob.mx/tiendasvirtuales/)
+
+- Identidad, domicilio, RFC, contacto y horarios requieren comprobación. El operador debe confirmar precios, impuestos, facturación, formas de pago, envíos, devoluciones, cancelaciones, reembolsos y garantías por producto y modalidad.
+- El aviso final requiere identificar al responsable, los datos tratados, las finalidades primarias y adicionales, contactos, tratamiento por terceros y transferencias, derechos ARCO, revocación, procedimientos y cambios. Determina los plazos y bases de conservación junto con asesoría legal y fiscal.
+- Los siete borradores son visibles en local con un aviso de revisión. El entorno de producción publica el contenido verificado únicamente con `BUSINESS_POLICIES_APPROVED=true` y un `BUSINESS_PROFILE_JSON` completo. El JSON contiene `legalName`, `address`, `rfc`, `supportEmail`, `supportPhone`, `privacyEmail` y `policies`. Los documentos se identifican con `privacidad`, `terminos`, `envios`, `devoluciones`, `cancelaciones`, `garantias` y `contacto`. Cada documento define `version` y `sections`. Cada sección tiene `heading` y `paragraphs`, con texto plano. Usa una nueva versión cada vez que cambie una política y conserva su copia exacta aprobada.
+
+## Evidencia y operación de datos
+
+Checkout registra en la misma transacción las versiones aceptadas y sus hashes. El aviso y los términos requieren confirmaciones independientes. Marketing queda separado y sin selección predeterminada. El consentimiento de WhatsApp es opcional por pedido. No hay scripts de publicidad ni métricas de terceros agregados por este checkpoint. Proveedores externos reciben solo los datos necesarios para su finalidad. Conserva la documentación y los acuerdos respectivos como parte de la aceptación externa.
+
+La sección Lanzamiento permite registrar solicitudes ARCO de pedidos y los actos de verificación, atención y rechazo. Conserva el expediente seguro de verificación y respuesta fuera de la aplicación, con acceso limitado. Registra en el panel solo el pedido, tipo y estado. El canal público de entrada es el contacto de privacidad verificado. La oposición puede retirar permisos opcionales.
+
+El retiro de contacto y domicilio requiere un umbral aprobado en `PRIVACY_CONTACT_RETENTION_DAYS`, un pedido terminal, identidad verificada y una acción explícita del operador. Los trabajos pendientes de contacto se detienen. El enlace privado se revoca y se preservan las pruebas financieras, contables, de inventario, de aceptación y de auditoría. El operador verifica impedimentos legales y la retención en los sistemas de proveedores. No hay borrado automático ni retiro de expedientes financieros.
+
+Documenta y prueba retención y restauración de copias, rotación y revocación de credenciales, responsable de incidentes y plazos aprobados. Ante exposición, delimita alcance, revoca accesos, preserva evidencia, coordina respuesta con los responsables y aplica el procedimiento de notificación revisado. Evita copiar datos de pedidos en reportes de pruebas, incidencias, registros o capturas.

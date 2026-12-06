@@ -1,0 +1,10 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TrackingRecovery from '../../components/cart/TrackingRecovery';
+---
+<Layout title="Recuperar seguimiento" description="Solicita el enlace privado de seguimiento de tu pedido." indexable={false}>
+  <section class="container section">
+    <h1 class="page-title">Recuperar seguimiento</h1>
+    <TrackingRecovery client:only="react" />
+  </section>
+</Layout>

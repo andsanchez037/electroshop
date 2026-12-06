@@ -16,14 +16,15 @@ insert into public.products (sku, name, description, category_id, price_cents, s
 ${products.map(p => `  (${quote(p.sku)}, ${quote(p.name)}, ${quote(p.description)}, ${quote(p.category)}, ${p.price_cents}, ${p.stock_demo}, true)`).join(',\n')}
 on conflict (sku) do update set name = excluded.name, description = excluded.description,
   category_id = excluded.category_id, price_cents = excluded.price_cents,
-  stock_demo = excluded.stock_demo, is_active = excluded.is_active;
+  stock_demo = excluded.stock_demo, is_active = excluded.is_active
+  where products.catalog_status = 'reference';
 commit;
 `;
 if (process.argv.includes('--check')) {
   if ((await readFile(target, 'utf8')).replaceAll('\r\n', '\n') !== sql) {
-    globalThis.console.error('FAIL: seed.sql no coincide con los 16 productos aprobados.');
+    globalThis.console.error('FAIL: seed.sql no coincide con los 16 productos de referencia.');
     process.exitCode = 1;
-  } else globalThis.console.log('PASS: seed reproducible, idéntico a los 16 productos de CP-002.');
+  } else globalThis.console.log('PASS: seed reproducible para los 16 productos de referencia.');
 } else {
   await writeFile(target, sql, 'utf8');
   globalThis.console.log('Seed SQL generado localmente; no se ejecutó contra ninguna base.');

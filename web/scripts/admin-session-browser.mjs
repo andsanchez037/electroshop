@@ -15,6 +15,7 @@ const admin = { id: 'fixture-admin', aud: 'authenticated', app_metadata: {}, use
 const user = { ...admin, id: 'fixture-user' };
 const row = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', sku: 'QA-001', name: 'Fixture de navegador',
   description: 'Datos sintéticos', price_cents: 100, stock_demo: 0, is_active: false, category_id: 'componentes' };
+const cp008 = process.argv.includes('--cp008-evidence');
 const accessTokens = new Map();
 const refreshTokens = new Map();
 let member = true;
@@ -32,9 +33,9 @@ function issue(identity, expiresIn = 3600) {
 }
 
 const server = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/astro/bin/astro.mjs', import.meta.url)),
-  'dev', '--host', '127.0.0.1', '--port', '4324'], {
+  'dev', '--ignore-lock', '--host', '127.0.0.1', '--port', '4324'], {
   cwd: fileURLToPath(new URL('../', import.meta.url)), windowsHide: true, stdio: 'ignore',
-  env: { ...process.env, PUBLIC_CATALOG_MODE: 'supabase', PUBLIC_SUPABASE_URL: api, PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_browser_fixture' },
+  env: { ...process.env, ELECTROSHOP_BROWSER_TEST:'1', PUBLIC_CATALOG_MODE: 'supabase', PUBLIC_SUPABASE_URL: api, PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_browser_fixture' },
 });
 let browser;
 try {
@@ -56,6 +57,11 @@ try {
   }, storageKey);
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
+    if (url.origin === site && url.pathname === '/.netlify/functions/catalog-media') {
+      assert.equal(url.searchParams.get('product'),row.id);
+      assert.equal(url.searchParams.get('action'),'list');
+      return route.fulfill({json:{media:[],operations:[]}});
+    }
     if (url.origin === site) return route.continue();
     if (url.origin !== api) return route.abort();
     const request = route.request();
@@ -134,6 +140,26 @@ try {
   await first.getByRole('button', { name: 'Editar QA-001' }).click();
   const draft = first.getByLabel('Nombre', { exact: true });
   await draft.fill('Borrador sin guardar');
+  if (cp008) {
+    const evidence = '../docs/evidencia/CP-008';
+    await mkdir(evidence,{recursive:true});
+    await first.getByRole('button',{name:'Agregar especificación',exact:true}).click();
+    await first.getByLabel('Nombre de especificación 1').fill('Dato sintético');
+    await first.getByLabel('Valor de especificación 1').fill('Ejemplo de validación');
+    await first.getByLabel('Seleccionar fotografías').setInputFiles({name:'ejemplo-local.png',mimeType:'image/png',
+      buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9WlH1xkAAAAASUVORK5CYII=','base64')});
+    await first.getByLabel('Texto alternativo de nueva foto 1').fill('Marcador local de prueba');
+    for (const width of [360,1440]) {
+      await first.setViewportSize({width,height:900});
+      for (const [theme,suffix] of [['light','claro'],['dark','oscuro']]) {
+        await first.getByRole('combobox',{name:'Tema',exact:true}).selectOption(theme);
+        await first.locator('section[aria-labelledby="product-form-title"]').screenshot({
+          path:`${evidence}/editor-${suffix}-${width}.png`,style:'astro-dev-toolbar { display: none !important; }'});
+        await first.locator('section[aria-labelledby="product-photos-title"]').screenshot({
+          path:`${evidence}/fotografias-${suffix}-${width}.png`,style:'astro-dev-toolbar { display: none !important; }'});
+      }
+    }
+  }
   const previous = await first.evaluate(key => JSON.parse(globalThis.sessionStorage.getItem(key)).refresh_token, storageKey);
   const refreshed = first.waitForResponse(response => new URL(response.url()).searchParams.get('grant_type') === 'refresh_token');
   await first.clock.fastForward(35000);

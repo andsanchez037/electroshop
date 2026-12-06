@@ -16,8 +16,10 @@ for (const name of readdirSync(new URL('./', import.meta.url)).filter(name => /^
 }
 assertPublicEnvironment(process.env, { requireComplete: false });
 
+const browserTest = process.env.ELECTROSHOP_BROWSER_TEST === '1';
 export default defineConfig({
   output: 'static',
   integrations: [react()],
-  vite: { plugins: [tailwindcss()] },
+  devToolbar: { enabled: !browserTest },
+  vite: { plugins: [tailwindcss()], ...(browserTest ? { server: { hmr: false } } : {}) },
 });

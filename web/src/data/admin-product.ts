@@ -1,6 +1,7 @@
 import { categories, type CategoryId } from './catalog';
+import { parseSpecifications, type CatalogStatus, type Specification } from './commercial';
 
-export interface ProductDraft {
+interface ProductCore {
   sku: string;
   name: string;
   description: string;
@@ -9,10 +10,12 @@ export interface ProductDraft {
   stock_demo: number;
   is_active: boolean;
 }
+export interface CommercialDraft { catalog_status: CatalogStatus; brand: string | null; manufacturer_model: string | null; specifications: Specification[] }
+export interface ProductDraft extends ProductCore { commercial?: CommercialDraft }
 export interface AdminProduct extends ProductDraft { id: string }
 export interface AdminCategory { id: CategoryId; name: string; is_active: boolean }
-export type ProductFields = Record<keyof ProductDraft, string>;
-export type ProductErrors = Partial<Record<keyof ProductDraft, string>>;
+export type ProductFields = Record<keyof ProductCore, string>;
+export type ProductErrors = Partial<Record<keyof ProductCore, string>>;
 
 export const blankFields = (): ProductFields => ({ sku: '', name: '', description: '', category_id: 'componentes', price_cents: '', stock_demo: '0', is_active: 'true' });
 export const fieldsFor = (p: ProductDraft): ProductFields => ({ ...p, price_cents: String(p.price_cents), stock_demo: String(p.stock_demo), is_active: String(p.is_active) });
@@ -43,5 +46,10 @@ export function parseAdminProduct(row: unknown): AdminProduct {
   const validated = validateProduct({ sku: p.sku, name: p.name, description: p.description, category_id: p.category_id,
     price_cents: String(p.price_cents), stock_demo: String(p.stock_demo), is_active: String(p.is_active) });
   if (!validated.value) throw new Error('Datos de producto no válidos.');
-  return { id: p.id, ...validated.value };
+  const commercial = p.catalog_status === 'reference' || p.catalog_status === 'verified' ? {
+    catalog_status:p.catalog_status, brand:typeof p.brand === 'string' ? p.brand : null,
+    manufacturer_model:typeof p.manufacturer_model === 'string' ? p.manufacturer_model : null,
+    specifications:parseSpecifications(p.product_specifications ?? []),
+  } satisfies CommercialDraft : undefined;
+  return { id: p.id, ...validated.value, ...(commercial ? {commercial} : {}) };
 }

@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-11-30
 
-**Estado general:** CP-006 conserva el MVP académico publicado y aceptado el 30 de noviembre de 2026. CP-007 prepara el rediseño comercial en la rama local `cp-007-commercial-redesign`. [Checkpoint de continuidad](CP007_CHECKPOINT.md) · [Historial CP-006](CP006_CHECKPOINT.md)
+**Estado general:** CP-007 está publicado en `d51227e`. CP-008 a CP-011 completaron la implementación local para revisión. [Continuidad comercial](CP011_COMMERCIAL_CHECKPOINT.md) · [Historial CP-007](CP007_CHECKPOINT.md)
 
 La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling y cero en dependencias de producción. El seguimiento de tooling queda fuera del cierre de CP-006.
 
@@ -14,7 +14,11 @@ La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling
 | CP-004 | **Integrado en `63ca64f`** | Codex y usuario | 69/69 pgTAP y Auth/CRUD en local; acceso admin en producción confirmado por el usuario |
 | CP-005 | **Integrado en `33b452a`** | Codex y usuario | 80/80 y smoke Edge DEMO en local; carrito y checkout DEMO confirmados por el usuario en producción |
 | CP-006 | **Aceptado en producción · 2026-11-30** | Usuario y Codex | Netlify publicó `b3d2ded`; el usuario aprobó el recorrido del MVP. Cierre documental para revisión |
-| CP-007 | Revisión local | Codex | Escaparate comercial con datos de referencia y checkout simulado |
+| CP-007 | Publicado | Codex | Escaparate comercial en `d51227e`; smoke público aprobado |
+| CP-008 | Revisión local | Codex | Temas, ficha comercial y administración de fotografías |
+| CP-009 | Revisión local | Codex | Pedidos, inventario independiente y reservas |
+| CP-010 | Revisión local · BLOCKED_EXTERNAL para proveedor real | Codex | Checkout invitado y seguimiento |
+| CP-011 | Revisión local | Codex | Administración, preparación, stock y conciliación |
 
 ## Bitácora (Codex debe agregar entradas sin borrar historial)
 
@@ -241,3 +245,91 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **PASS** en `npm.cmd run check` (54 archivos, cero diagnósticos), lint, **84/84 tests** en 11 archivos, consistencia del seed y build de ocho rutas. Las cuatro nuevas regresiones cubren orden y restablecimiento del catálogo, selección y estados de galería y recuperación visual ante imagen rota.
 - **PASS** en `npm.cmd run smoke -- --review-screenshots` y `npm.cmd run test:admin:browser -- --review-screenshots`. Edge y axe a cinco anchos, compra simulada completa a 360 y 1440 px y regresión de Auth con SDK y transporte sintético. Se conservaron las comprobaciones de RLS y Auth real local de la implementación anterior, dado que los módulos de base y autorización no cambiaron.
 - Catálogo, ficha y carrito rotulan los precios y existencias como referencia. El checkout y la confirmación identifican la simulación. La evidencia incluye doce capturas a 360 y 1440 px. El parche binario y el handoff delimitan la implementación de CP-007 del cierre documental de CP-006 y el trabajo previo ajeno a ambos. [Handoff CP-007](CP007_HANDOFF.md)
+
+### 2026-11-30 — CP-007 / PUBLICACIÓN
+
+- PR #7 integrado en `d51227e23f86c4316224e99a8966cdef524479a6`. Netlify publicó ese SHA. Smoke público a 390 y 1440 px con catálogo, ficha, carrito lateral y confirmación simulada. El formulario de administración cargó. El ingreso autenticado quedó fuera de la prueba por falta de credenciales disponibles.
+
+### 2026-11-30 — CP-008 / CATÁLOGO COMERCIAL EN REVISIÓN LOCAL
+
+- Rama `cp-008-commercial-catalog` creada desde el merge publicado. El cambio cubre tema y header global, catálogo, ficha, medios y administración, con el carrito y checkout simulado existentes.
+- Migración `20261201053814_commercial_catalog.sql` aplicada en loopback. Conserva los 16 SKU de referencia y agrega datos comerciales, especificaciones, media y un registro privado de operaciones. `npm.cmd run test:db` **PASS** en 96 aserciones pgTAP (53 + 16 + 27). El asesor local solo reportó advertencias de rendimiento por políticas SELECT permisivas coincidentes en categorías, productos y especificaciones.
+- Cloudinary real, despliegue real de Functions y aprovisionamiento de fotografías comerciales **BLOCKED_EXTERNAL** hasta autorización y configuración. [Handoff](CP008_HANDOFF.md) · [Configuración y recuperación](CP008_EXTERNAL_SETUP.md)
+- **PASS** en `npm.cmd run check` (60 archivos, cero diagnósticos), lint, 93 pruebas unitarias en 12 archivos, consistencia del seed y build estático. La inspección del build cliente DEMO revisó 25 archivos HTML/CSS/JS sin indicadores de credenciales.
+- **PASS** en Edge y axe a 360, 390, 768, 1024 y 1440 px. `npm.cmd run smoke -- --cp008-evidence` y `npm.cmd run smoke -- --supabase-local --no-screenshots` completaron el carrito y la confirmación simulada a 360/1440 px en ambos temas, incluidos el cambio de preferencia del sistema, persistencia de tema y ausencia de persistencia de datos de entrega.
+- **PASS** en `npm.cmd run test:admin:browser -- --cp008-evidence` con SDK/transportes de prueba y `npm.cmd run test:admin:local` sobre build estático aislado, con GoTrue, PostgREST y PostgreSQL locales. Se acreditaron especificaciones, CRUD, revocación, REST de usuarios sin permiso, limpieza de fixtures y carga/verificación/retiro en la Function con Cloudinary simulado. El servidor de desarrollo existente se conservó.
+- La evidencia local contiene 28 capturas y se conserva aparte del parche. El parche versiona la migración, sus pruebas, la Function, las vistas y la documentación de CP-008. El parche contiene cero binarios nuevos.
+
+### 2026-11-30 — CP-009 / PASS LOCAL
+- Pedidos, inventario físico, idempotencia y reservas en Supabase local. Functions de checkout, stock y vencimiento.
+- Check, lint, 104 Vitest, seed, build, smoke DEMO y 133 pgTAP aprobados. Prueba concurrente: una reserva para la última unidad.
+- Activación comercial deshabilitada. [Entrega y reproducción](CP009_HANDOFF.md) · [Continuidad](CP009_CHECKPOINT.md)
+
+### 2026-11-30 — CP-010 / PASS LOCAL
+- Checkout invitado, Functions de preferencia y webhook, estado privado y proyección de stock comercial.
+- Check, lint, 132 Vitest, build y smoke DEMO aprobados. 161 pgTAP locales, incluidos 28 de pagos.
+- Edge y axe verificaron cuatro flujos de invitado con Supabase local y proveedor simulado. 16 capturas separadas. Proveedor y Netlify alojados pendientes de validación. [Entrega](CP010_HANDOFF.md) · [Continuidad](CP010_CHECKPOINT.md)
+
+### 2026-11-30 — CP-011 / PASS LOCAL
+- Módulos de resumen, catálogo, stock, pedidos, pagos y clientes. Preparación, conciliación y auditoría en Functions y PostgreSQL.
+- Check, lint, 141 Vitest, seed, build, smoke DEMO y 205 pgTAP aprobados. Auditoría npm completa y de producción con cero alertas tras actualizaciones compatibles.
+- Edge y axe verificaron cuatro recorridos completos en ambas anchuras y temas, con Supabase local y proveedor simulado. Auth, aislamiento, medios simulados y limpieza local comprobados.
+- Mercado Pago, Cloudinary y Functions alojadas siguen pendientes de validación externa. [Entrega](CP011_HANDOFF.md) · [Continuidad comercial](CP011_COMMERCIAL_CHECKPOINT.md)
+
+### 2026-12-01 — Correcciones de revisión CP-009 a CP-011 / PASS LOCAL
+- Se verifica la orden comercial y su preferencia en el backend. Las discrepancias con vínculo verificable son duraderas y conciliables sin aprobar pagos ni asignar inventario.
+- Se alinearon límites de dirección, se expuso el enlace de seguimiento antes del proveedor y se retiraron índices duplicados de contacto.
+- Pasaron 151 Vitest, 252 pgTAP, concurrencia, navegadores con axe, regresión de medios, auditoría de dependencias y build. Mercado Pago y Netlify alojados conservan la validación externa pendiente. [Handoff de correcciones](CP011_CORRECTIONS_HANDOFF.md)
+
+### 2026-12-01 — Seguimiento final CP-011 / PASS LOCAL
+- R-01 conserva el vínculo del pago desde su primera incidencia y bloquea una segunda asociación antes del primer asiento. R-02 separa el retorno de pago de la consulta manual mediante una capacidad por pestaña.
+- Pasaron 152 Vitest, 271 pgTAP, concurrencia, Edge y axe, smoke DEMO, medios y autenticación locales, check, lint, seed, build y auditorías npm.
+- Mercado Pago real y el retorno alojado en Netlify siguen pendientes de validación externa. [Handoff y archivos](CP011_FINAL_REVIEW_HANDOFF.md)
+
+### 2026-12-01 — Revisión consolidada CP-008–011 / PASS_LOCAL
+
+- R-01 conserva la orden mercantil de la primera observación vinculada aun sin asiento. R-02 comprueba la coincidencia del retorno con el pago activo y preserva el seguimiento propio de cada entrada del historial.
+- `supabase/migrations/20261202055758_checkout_exception_merchant_guard.sql`, Functions Checkout Pro, `web/src/data/checkout-*.ts` e islas de checkout/seguimiento. El runner `node scripts/test-commercial-migrations.mjs` verifica las 11 migraciones desde cero, la actualización con datos y la carrera real de dos transacciones por un pago.
+- Evidencia local, comandos y preservación del árbol en el [handoff](CP011_FINAL_REVIEW_HANDOFF.md). Checkout comercial deshabilitado. Mercado Pago, Netlify, Supabase y Cloudinary alojados conservan criterios [BLOCKED_EXTERNAL](COMMERCIAL_EXTERNAL_ACCEPTANCE_CHECKLIST.md).
+
+
+### 2026-12-02 — CP-008–011 / REVALIDACIÓN PARA ACEPTACIÓN INDEPENDIENTE
+
+- Se corrigió el filtro de credenciales de prueba de Checkout Pro para admitir el prefijo oficial `APP_USR`, con verificación de modo, vendedor y URL sandbox.
+- Revalidación local con 161 Vitest, 277 pgTAP, 11 migraciones, ambas carreras de concurrencia, Edge/axe, check, lint, semilla, build y auditorías con cero vulnerabilidades.
+- El paquete con SHA en el nombre cubre desde el CP-011 original. Se conservan los parches anteriores. La integración externa sigue sujeta a autorización, infraestructura y credenciales de prueba. [Matriz vigente](CP008_011_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](ELECTROSHOP_OWNER_ACTIONS.md)
+
+### 2026-12-02 — CP-012 / PASS_LOCAL
+
+- Entrega manual, recolección, paquetería, guía privada y conciliación. Dos migraciones aditivas y nuevas operaciones en checkout, pedido y administración. [Entrega](CP012_HANDOFF.md) · [Configuración](CP012_SHIPPING_SETUP.md)
+- Pasaron check, lint, 166 Vitest, seed, build, 277 pgTAP de base y 53 de envíos en ambas instalaciones, concurrencia de pago e inventario, Edge y axe. Cero hallazgos del asesor de seguridad local con nivel warn o superior.
+- Routing y proveedor alojados siguen BLOCKED_EXTERNAL. El checkout DEMO está deshabilitado para cobros por defecto. Auditoría npm contra el registro BLOCKED_DEPENDENCY.
+
+### 2026-12-02 — CP-013 / PASS_LOCAL
+
+- Correo transaccional, WhatsApp con consentimiento, cola privada, leases y conciliación de entrega. [Handoff](CP013_HANDOFF.md) · [Configuración](CP013_NOTIFICATION_SETUP.md)
+- Pasaron check, lint, 171 Vitest, seed, build, 53 pgTAP de envíos y 29 de notificaciones en ambas instalaciones, Edge y axe. Las dos auditorías npm en línea reportaron cero vulnerabilidades.
+- Resend y Meta externos permanecen BLOCKED_EXTERNAL. Las pruebas usaron transporte simulado y servicios de loopback.
+
+### 2026-12-02 — CP-014 / PASS_LOCAL
+
+- Políticas versionadas, preparación de lanzamiento, privacidad, orígenes canónicos, SEO y fichas estáticas verificadas. [Entrega](CP014_HANDOFF.md) · [Entorno](ELECTROSHOP_ENVIRONMENT_SETUP.md) · [Aceptación](CP012_014_ACCEPTANCE_MATRIX.md)
+- Pasaron check, lint, 175 Vitest, seed, build, 15 migraciones, 277 pgTAP base y 105 nuevas aserciones en cada escenario. Pasaron carreras, Edge/axe, Auth, medios simulados, auditorías npm y asesor local.
+- CP-015 preparado para revisión externa. Se conserva CP-007 publicado y el checkout comercial apagado por defecto.
+
+### 2026-12-03 — CP-012–014 / Revisión R-03–R-08 / PASS_LOCAL
+
+- Archivado de rechazos de envío y cotización con cajas verificadas, recuperación privada por correo, seguimiento y rebuild protegidos, y huellas de políticas ligadas a checkout. Cambios en `web/src/`, `web/netlify/`, `supabase/migrations/` y `supabase/tests/database/`. [Revisión y reproducción](CP012_014_REVIEW_CORRECTIONS.md) · [Matriz](CP012_014_ACCEPTANCE_MATRIX.md)
+- Pasaron `npm.cmd run check`, `lint`, `test` (180), `seed:check`, `build`, `node scripts/test-launch-build.mjs` y las auditorías npm completa y de producción. `node scripts/test-commercial-migrations.mjs --isolated-qa` verificó 16 migraciones, 441 aserciones pgTAP en limpio y 164 en actualización, además de las carreras de pago e inventario. El recorrido `node scripts/test-checkout-browser.mjs --admin --shipping --notifications --launch --corrections --no-screenshots` pasó con Auth, revocación, correo y envíos simulados y Edge/axe.
+- Checkout comercial deshabilitado por defecto. Servicios alojados, programación y aprobación de operación quedan pendientes. [Preparación de CP-015](ELECTROSHOP_CP015_READINESS.md)
+
+### 2026-12-04 — CP-015 / R-09 y R-10 / PASS_LOCAL
+
+- Huella de origen para cotizaciones y envíos, recotización de pedidos históricos y coordinación de consultas manuales y automáticas. [Correcciones](CP015_LOGISTICS_CORRECTIONS.md) · [Matriz](CP015_ACCEPTANCE_MATRIX.md)
+- Pasaron check, lint, 182 Vitest, build, 17 migraciones, 277 pgTAP base y 101 de envíos, 29 de notificaciones, 40 de privacidad y 10 de catálogo en limpio y actualización. Pasaron las carreras de pago e inventario y los recorridos Edge con proveedores simulados.
+- El checkout comercial y los proveedores externos permanecen sin activar. La aceptación alojada sigue pendiente.
+
+### 2026-12-04 — CP-015 / Carrera integrada R-10 / PASS_LOCAL
+
+- Edge y Supabase local validaron la carrera entre el worker y la consulta administrativa en ambos órdenes, con una sola consulta por intento, espera compartida tras 429, pago conservado y eventos sin duplicados. [Matriz](CP015_ACCEPTANCE_MATRIX.md)
+- Pasaron TypeScript, lint y tres pruebas Vitest del worker. El recorrido integrado usó paquetería simulada y la opción `--tracking-race`. Staging alojado permanece pendiente de acceso y autorización específica.

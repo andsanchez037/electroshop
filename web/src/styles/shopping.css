@@ -65,7 +65,7 @@
 .delivery-address { grid-column: 1 / -1; }
 .delivery-preview { margin-top: .65rem; }
 .shop-receipt { max-width: 680px; margin-inline: auto; }
-.receipt-mark { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: .65rem; background: #e6f0eb; color: var(--success); border-radius: var(--radius); font-size: 1.4rem; }
+.receipt-mark { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: .65rem; background: var(--success-surface); color: var(--success); border-radius: var(--radius); font-size: 1.4rem; }
 .receipt-items { margin-block: .8rem; list-style: none; }
 .receipt-items li { display: flex; justify-content: space-between; gap: .65rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
 .shop-receipt .button { margin-top: .85rem; }
@@ -100,3 +100,18 @@ html:has(.cart-drawer[open]) { overflow: hidden; }
   .checkout-progress li { align-items: flex-start; font-size: .78rem; }
   .drawer-body .line-actions { display: flex; flex-wrap: wrap; }
 }
+
+.guest-address { border: 0; padding: 0; margin: 1.5rem 0; min-inline-size: 0; }
+.guest-address legend { font-weight: 700; margin-block-end: .75rem; }
+.tracking-panel { max-inline-size: 48rem; }
+
+.order-summary .receipt-items small { display: block; }
+
+.tracking-share { margin-block: 1rem; overflow-wrap: anywhere; }
+.tracking-share input { display: block; inline-size: 100%; }
+.policy-document { max-width: 52rem; }
+.policy-document section { margin-block: 1.5rem; }
+.policy-document section p { overflow-wrap: anywhere; }
+.policy-links { margin-block-start: 1.5rem; }
+.policy-links a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+.verified-product-image { display: block; inline-size: 100%; block-size: auto; }

@@ -1,0 +1,11 @@
+---
+import Layout from '../layouts/Layout.astro';
+import OrderTracking from '../components/cart/OrderTracking';
+---
+<Layout title="Seguimiento del pedido" description="Consulta el estado de tu pedido con su enlace seguro.">
+  <section class="container section shop-page">
+    <h1 class="page-title shop-title">Seguimiento del pedido</h1>
+    <OrderTracking client:only="react"><p slot="fallback" role="status">Consultando el pedido…</p></OrderTracking>
+    <noscript><p class="notice">Activa JavaScript para consultar el pedido.</p></noscript>
+  </section>
+</Layout>

@@ -11,11 +11,22 @@ export function assertPublicEnvironment(values, options = {}) {
   }
   for (const [name, value] of Object.entries(values)) {
     if (!name.startsWith('PUBLIC_')) continue;
-    if (!['PUBLIC_CATALOG_MODE', 'PUBLIC_SUPABASE_URL', 'PUBLIC_SUPABASE_PUBLISHABLE_KEY'].includes(name)
+    if (!['PUBLIC_CATALOG_MODE', 'PUBLIC_SUPABASE_URL', 'PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'PUBLIC_SITE_URL', 'PUBLIC_SITE_NAME', 'PUBLIC_INDEXING_ENABLED'].includes(name)
       || /SECRET|SERVICE_ROLE|PASSWORD|TOKEN/i.test(name)
       || (value && /sb_secret_|service_role|-----BEGIN .*PRIVATE KEY|^eyJ/.test(value))) {
       throw new Error('Variable PUBLIC_* potencialmente secreta; nombre y valor omitidos.');
     }
+  }
+  const origin = values.PUBLIC_SITE_URL;
+  if (origin) {
+    let url;
+    try { url = new globalThis.URL(origin); } catch { throw new Error('PUBLIC_SITE_URL requiere un origen HTTPS; valor omitido.'); }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || url.pathname !== '/' || url.hash || url.search || origin.includes('$')) {
+      throw new Error('PUBLIC_SITE_URL requiere un origen HTTPS; valor omitido.');
+    }
+  }
+  if (values.PUBLIC_INDEXING_ENABLED && !['true', 'false'].includes(values.PUBLIC_INDEXING_ENABLED)) {
+    throw new Error('PUBLIC_INDEXING_ENABLED requiere true o false; valor omitido.');
   }
   const suppliedUrl = values.PUBLIC_SUPABASE_URL;
   if (suppliedUrl !== undefined && suppliedUrl !== '') {

@@ -1,10 +1,12 @@
 # Electro Shop — PROJECT.md (fuente de verdad para Codex)
 
-**Actualización:** 30 de noviembre de 2026 · **Estado:** CP-006 aceptado en producción y conservado como base. CP-007 prepara el escaparate comercial para revisión local. [Checkpoint CP-007](docs/CP007_CHECKPOINT.md) · [Historial CP-006](docs/CP006_CHECKPOINT.md)
+**Actualización:** 3 de diciembre de 2026 · **Estado:** CP-007 publicado en `d51227e`. CP-008 a CP-014 cuentan con validación local. La revisión R-03–R-08 se entrega al orquestador para revisión independiente. Checkout comercial deshabilitado. [Correcciones CP-012–014](docs/CP012_014_REVIEW_CORRECTIONS.md) · [Matriz de aceptación](docs/CP012_014_ACCEPTANCE_MATRIX.md) · [Acciones del propietario](docs/ELECTROSHOP_OWNER_ACTIONS.md)
 
 **Propósito:** preparar una tienda electrónica especializada en componentes, placas de desarrollo, herramientas y soluciones de energía. El catálogo, los precios y las existencias actuales son de referencia. El checkout conserva el modo simulado hasta la aprobación de las fases transaccionales.
 
 **Orquestación:** ChatGPT define y revisa checkpoints; **Codex implementa, prueba y documenta**. El humano autoriza decisiones de cuentas, accesos y publicación.
+
+La preparación local CP-012–014 agrega logística, notificaciones, dominio, SEO, privacidad y controles de lanzamiento sobre la base CP-011 `f8ceb45`. La producción sigue en CP-007 y el checkout real continúa apagado por defecto. [Entrega integrada](docs/CP012_014_FINAL_HANDOFF.md) · [Matriz de aceptación](docs/CP012_014_ACCEPTANCE_MATRIX.md) · [Preparación externa para CP-015](docs/ELECTROSHOP_CP015_READINESS.md)
 
 ## 0. Lectura obligatoria y decisiones vigentes
 
@@ -14,10 +16,10 @@
 4. La estructura de referencia funcional es https://www.dipmecatronica.com (búsqueda, categorías, productos, carrito), **no** una licencia para copiar su HTML, textos, logo, imágenes o bases de datos. Rediseñar con identidad Electro Shop.
 5. El escaparate usa fondo `#F9F9F8`, texto `#111111`, acento `#5940D0` y separadores `#DDDDDF`, con Instrument Sans y JetBrains Mono. El HTML de CP-001 se conserva como antecedente.
 6. **Stack operativo:** Astro estático, islas React, TypeScript estricto, Tailwind compilado y Vitest. Git/GitHub, Netlify y Supabase PostgreSQL con Auth y RLS.
-7. **Situación vigente:** CP-002 a CP-006 completaron el MVP académico. CP-007 inicia la evolución comercial con un rediseño de interfaz y conserva Astro, React, el catálogo Supabase, el carrito, la simulación y el control de acceso existente. [Checkpoint de continuidad](docs/CP007_CHECKPOINT.md)
-8. Durante CP-007 se conserva la arquitectura publicada. Backend, inventario real, pagos, envíos y notificaciones se incorporan en los checkpoints indicados en el plan comercial.
+7. **Situación vigente:** CP-002 a CP-006 completaron el MVP académico. CP-007 publicó el rediseño. CP-008 incorporó temas, fichas y fotografías. CP-009 a CP-011 incorporan pedidos, inventario, pago alojado y administración local hasta listo para despacho. [Checkpoint de continuidad](docs/CP011_COMMERCIAL_CHECKPOINT.md)
+8. La arquitectura publicada conserva DEMO. La activación comercial requiere aprobación y verificación separadas. Envíos, notificaciones, privacidad operativa y lanzamiento continúan en el plan comercial.
 9. El checkout simulado avisa que no se registran pedidos ni cobros y pide datos de ejemplo. Las fotografías, existencias reales y condiciones comerciales requieren datos verificados.
-10. **Pausar entre checkpoints:** al terminar cada CP, actualizar `docs/ESTADO.md`, publicar resultados verificables y esperar revisión. No iniciar la siguiente fase automáticamente.
+10. **Pausar entre checkpoints:** al terminar cada CP, actualizar `docs/ESTADO.md`, publicar resultados verificables y esperar revisión o seguir la secuencia de checkpoints expresamente autorizada por el usuario, solo si la fase anterior supera su validación local.
 
 ## 1. Contexto de Electro Shop
 
@@ -188,6 +190,10 @@ Protocolo de revisión: el usuario comparte enlace a PR, diff, árbol de archivo
 | CP-004 | Login real + CRUD admin | **Integrado en `63ca64f`; acceso admin confirmado en producción** | Ninguna pendiente para el cierre |
 | CP-005 | Carrito/pedido simulado | **Integrado en `33b452a`; flujo DEMO confirmado en producción** | Ninguna pendiente para el cierre |
 | CP-006 | Netlify y demo pública | **MVP aceptado por el usuario en producción en `b3d2ded`** | Cierre documental preparado para revisión |
-| CP-007 | Rediseño comercial | **Revisión local** | Fotografías y catálogo comercial en CP-008 |
+| CP-007 | Rediseño comercial | **Publicado en `d51227e`** | Smoke público completado. El ingreso autenticado requiere cuenta autorizada |
+| CP-008 | Catálogo comercial, fotografías y temas | **Implementación local** | Configuración y prueba real de Cloudinary y Netlify Functions |
+| CP-009 | Pedidos y stock real | **Implementación local** | Migraciones alojadas y programación autorizada |
+| CP-010 | Checkout invitado y Mercado Pago | **Implementación local con proveedor simulado** | Checkout Pro y Netlify alojados |
+| CP-011 | Administración y conciliación | **Implementación local** | Revisión independiente, operación de proveedor y validación de lanzamiento |
 
 **Histórico completo y motivación:** revisar `docs/historico/PROJECT_pre_orquestacion_2026-10-26.md`. **Preparación externa:** `REQUISITOS_EXTERNOS.md`. **Primera instrucción para Codex:** `docs/CODEX_START.md`.

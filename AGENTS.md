@@ -7,13 +7,14 @@ Electro Shop es un comercio especializado en electrónica en preparación. El MV
 Eres el implementador: escribes, pruebas, documentas y corriges código. ChatGPT es el orquestador externo que revisa cambios. Trabaja **solo el checkpoint autorizado** por el prompt. No avances a otra fase de forma autónoma. Si un servicio externo/credencial falta, deja el código preparado y registra `BLOCKED_EXTERNAL`, no inventes resultados.
 
 ## Reglas técnicas
-- Arquitectura actual: `web/` Astro estático + islas React + TypeScript estricto + Tailwind compilado, con Supabase PostgreSQL/Auth/RLS y Netlify. Las funciones backend corresponden a fases posteriores autorizadas.
+- Arquitectura actual: `web/` Astro estático + islas React + TypeScript estricto + Tailwind compilado, con Supabase PostgreSQL/Auth/RLS y Netlify. Netlify Functions gestionan fotos y operaciones comerciales confiables. El checkout queda en DEMO por defecto y la aprobación de operación real es independiente de la revisión de código.
 - Mantener identidad original, textos en español de México y diseño claro con los tokens de `web/src/styles/global.css`. Usar únicamente recursos originales o autorizados.
 - Responsive desde móvil, HTML semántico, teclado, contraste, formularios accesibles, estados loading/empty/error y componentes reutilizables.
-- Nada de login falso, roles cliente-editables, `alert()` como flujo principal, `innerHTML` de datos no confiables ni checkout real.
+- Nada de login falso, roles cliente-editables, `alert()` como flujo principal, `innerHTML` de datos no confiables ni activación de cobros sin autorización explícita.
 - Migraciones versionadas, pruebas y documentación actualizada. El navegador usa solamente la publishable key, protegida por RLS. Nunca exponer service-role/secret keys, contraseñas ni tokens en archivos, código, cliente, logs o salida.
 - No ejecutar despliegues, adquirir dominios, activar facturación ni tocar servicios externos sin instrucción explícita del usuario.
 - Preservar los datos y existencias de referencia. Identificar las ilustraciones y mantener el aviso de simulación en checkout. Habilitar compras reales solo tras implementar y aprobar infraestructura, seguridad y políticas comerciales. Publicar especificaciones, imágenes y condiciones comerciales únicamente con evidencia autorizada.
+- Usar tokens semánticos para claro, oscuro y sistema. Las Functions verifican sesión y membresía vigente para medios y acciones comerciales. Mantén las credenciales de Cloudinary, Mercado Pago y Supabase servidor fuera de `PUBLIC_*` y del build del navegador.
 
 ## Definition of Done de cada checkpoint
 1. Cumpliste exactamente sus criterios de aceptación.

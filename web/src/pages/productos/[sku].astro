@@ -1,0 +1,34 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { catalogProductPath, indexableProducts, siteUrl, structuredProduct } from '../../data/site-seo';
+import { categories, productUrl, type Product } from '../../data/catalog';
+import { deliveryAsset } from '../../data/commercial';
+export async function getStaticPaths() {
+  return (await indexableProducts()).map(product => ({ params: { sku: product.sku }, props: { product } }));
+}
+const { product } = Astro.props as { product: Product };
+const primary = product.media?.[0];
+const image = primary && deliveryAsset(primary);
+const category = categories.find(item => item.id === product.category);
+const breadcrumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+  { '@type': 'ListItem', position: 1, name: 'Inicio', item: siteUrl('/') },
+  { '@type': 'ListItem', position: 2, name: 'Catálogo', item: siteUrl('/catalogo/') },
+  { '@type': 'ListItem', position: 3, name: product.name, item: siteUrl(catalogProductPath(product.sku)) },
+] };
+---
+<Layout title={product.name} description={product.description.slice(0, 160)} socialImage={image?.src} socialType="product" schema={[structuredProduct(product), breadcrumbs]}>
+  <div class="container section product-page">
+    <nav class="breadcrumb" aria-label="Ruta del producto"><a href="/">Inicio</a><a href="/catalogo/">Catálogo</a><span aria-current="page">{product.sku}</span></nav>
+    <article class="detail-grid">
+      {image && <img class="verified-product-image" src={image.src} srcset={image.srcSet} sizes="(min-width: 800px) 50vw, 100vw"
+        width={image.width} height={image.height} alt={image.alt} fetchpriority="high" />}
+      <div class="detail-copy">
+        <p class="eyebrow">{category?.name}</p><h1>{product.name}</h1><p class="sku">SKU {product.sku}</p>
+        <p>{product.description}</p>
+        {(product.specifications?.length ?? 0) > 0 && <section class="detail-description" aria-label="Especificaciones técnicas"><h2>Especificaciones técnicas</h2>
+          <dl class="product-specs">{product.specifications?.map(spec => <div><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}</dl></section>}
+        <a class="button" href={productUrl(product.sku)}>Consultar precio y disponibilidad</a>
+      </div>
+    </article>
+  </div>
+</Layout>

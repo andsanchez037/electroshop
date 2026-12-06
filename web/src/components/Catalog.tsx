@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { categories, filterProducts, loadProducts, type Product } from '../data/catalog';
+import { categories, filterProducts, type Product } from '../data/catalog';
+import { loadStoreProducts } from '../data/checkout-client';
 import ProductCard from './ProductCard';
 
 const pageSize = 24;
@@ -12,7 +13,7 @@ const comparators = {
 };
 type SortOrder = keyof typeof comparators;
 
-export default function Catalog({ loader = loadProducts }: { loader?: () => Promise<readonly Product[]> }) {
+export default function Catalog({ loader = loadStoreProducts }: { loader?: () => Promise<readonly Product[]> }) {
   const [items, setItems] = useState<readonly Product[]>([]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');

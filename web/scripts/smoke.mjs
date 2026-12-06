@@ -11,9 +11,10 @@ import { exerciseShopping } from './shopping-smoke.mjs';
 const root = resolve('dist');
 const localSupabase = process.argv.includes('--supabase-local');
 const screenshots = !process.argv.includes('--no-screenshots');
-const reviewScreenshots = screenshots && process.argv.includes('--review-screenshots');
+const commercialEvidence = screenshots && process.argv.includes('--cp008-evidence');
+const reviewScreenshots = screenshots && (process.argv.includes('--review-screenshots') || commercialEvidence);
 const widths = [360, 390, 768, 1024, 1440];
-const evidence = reviewScreenshots ? '../docs/evidencia/CP-007-final' : '../docs/evidencia/CP-007';
+const evidence = commercialEvidence ? '../docs/evidencia/CP-008' : reviewScreenshots ? '../docs/evidencia/CP-007-final' : '../docs/evidencia/CP-007';
 const site = 'http://127.0.0.1:4322';
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = createServer(async (request, response) => {
@@ -106,6 +107,7 @@ try {
   await page.goto('http://127.0.0.1:4322/producto?sku=INVALIDO');
   await page.getByRole('heading', { name: 'Producto no encontrado' }).waitFor();
   await exerciseReleaseRoutes(page, localSupabase);
+  await exerciseThemes(page);
   assert.equal((await page.goto('http://127.0.0.1:4322/no-existe')).status(), 404);
   await page.getByRole('heading', { name: 'Página no encontrada' }).waitFor();
   assert.deepEqual(errors, [], 'Errores JS del navegador');
@@ -113,9 +115,57 @@ try {
   assert.equal(outside, 0, 'Solicitudes fuera de los orígenes de prueba');
   globalThis.console.log(`PASS: ${widths.join('/')} px, 4 rutas, axe, búsqueda, filtros, orden, SKU, teclado, fuentes y 404.`);
   await exerciseShopping(browser, site, localSupabase, reviewScreenshots ? evidence : undefined);
+  await exerciseShopping(browser, site, localSupabase, commercialEvidence ? evidence : undefined, true);
 } finally {
   await browser?.close();
   await new Promise(done => server.close(done));
+}
+
+async function exerciseThemes(page) {
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await page.goto(site);
+  const color = expected => page.waitForFunction(value => globalThis.document.documentElement.dataset.theme === value, expected);
+  await color('light');
+  const select = page.getByRole('combobox',{name:'Tema',exact:true});
+  await select.focus();
+  await page.keyboard.press('ArrowDown');
+  await color('dark');
+  await page.reload();
+  await color('dark');
+  assert.equal(await select.inputValue(),'dark');
+  await page.goto(site+'/catalogo');
+  await color('dark');
+  await select.selectOption('system');
+  await page.emulateMedia({colorScheme:'light'});
+  await color('light');
+  await page.emulateMedia({colorScheme:'dark'});
+  await color('dark');
+  await page.reload();
+  await color('dark');
+  assert.equal(await select.inputValue(),'system');
+  const pages = [['/','inicio'],['/catalogo','catalogo'],['/producto?sku=ES-D001','producto'],
+    ['/carrito','carrito'],['/checkout','checkout-vacio'],['/admin','admin-acceso']];
+  for (const width of widths) {
+    await page.setViewportSize({width,height:900});
+    for (const [route,label] of pages) {
+      await page.goto(site+route);
+      await color('dark');
+      if (label === 'inicio') { await page.locator('.featured').scrollIntoViewIfNeeded(); await page.locator('.product-card').first().waitFor(); }
+      if (label === 'catalogo') await page.getByText('16 de 16 productos').waitFor();
+      if (label === 'producto') await page.getByRole('heading',{name:'Placa de desarrollo Nova',exact:true}).waitFor();
+      if (label === 'admin-acceso') await page.locator('.admin-panel h2').waitFor();
+      assert.ok(await page.evaluate(()=>globalThis.document.documentElement.scrollWidth<=globalThis.innerWidth),`${label} [dark] ${width}`);
+      await page.addScriptTag({content:axe.source});
+      const violations=await page.evaluate(async()=> (await globalThis.axe.run()).violations.map(item=>({rule:item.id,nodes:item.nodes.map(node=>node.target)})));
+      assert.deepEqual(violations,[],`${label} [dark] ${width}`);
+      if (commercialEvidence && [360,1440].includes(width) && ['inicio','catalogo','producto'].includes(label)) {
+        await page.screenshot({path:`${evidence}/${label}-oscuro-${width}.png`,fullPage:true});
+      }
+    }
+  }
+  await select.selectOption('light');
+  await color('light');
+  globalThis.console.log('PASS: temas claro, oscuro y sistema; persistencia, rutas, cambios de SO, foco, contraste y cinco anchos.');
 }
 
 async function exerciseReleaseRoutes(page, localSupabase) {
@@ -142,7 +192,7 @@ async function exerciseReleaseRoutes(page, localSupabase) {
         assert.ok(await page.locator('meta[name="description"]').getAttribute('content'));
         assert.ok(await page.locator('meta[property="og:title"]').getAttribute('content'));
         assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'), '/favicon.svg');
-        assert.equal(await page.locator('meta[name="robots"][content*="noindex"]').count(), Number(noIndex));
+        assert.equal(await page.locator('meta[name="robots"][content*="noindex"]').count(), 1, 'El build local requiere noindex en ' + route);
         assert.ok(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), route);
         assert.equal(await page.getByRole('button', { name: 'Confirmar simulación' }).count(), 0);
         assert.equal(await page.getByRole('button', { name: 'Nuevo producto' }).count(), 0);
