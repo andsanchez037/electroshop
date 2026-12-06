@@ -168,8 +168,25 @@ for (const mode of ['fresh', 'upgrade']) {
     assert.equal(sql(db, "select to_regclass('public.products') is null;", 'Verify empty application schema'), 't');
     let legacyTracking;
     let previousCP014;
+    let originalCatalog;
     for (const file of files) {
+      if (mode === 'upgrade' && file === '20261201053814_commercial_catalog.sql') {
+        sql(db, "insert into public.categories(id,name) values ('qa-preservation','Synthetic category');" +
+          "insert into public.products(sku,name,description,category_id,price_cents,stock_demo,is_active) values " +
+          "('ES-C001','Reference fixture','Un conjunto ficticio de 20 resistencias para explorar divisores de voltaje en prácticas académicas.','qa-preservation',123,7,true)," +
+          "('ES-C002','Edited fixture','Descripción editada por el operador; producto DEMO ficticio.','qa-preservation',456,3,true);",
+        'Prepare reference and operator-edited descriptions before the commercial migration');
+        originalCatalog = sql(db, "select row_to_json(p)::text from (select id,sku,name,description,category_id,price_cents,stock_demo,is_active from public.products order by sku) p;",
+          'Save the existing reference catalog');
+      }
       sql(db, readFileSync(new URL(file, migrations), 'utf8'), file);
+      if (mode === 'upgrade' && file === '20261201053814_commercial_catalog.sql') {
+        assert.equal(sql(db, "select row_to_json(p)::text from (select id,sku,name,description,category_id,price_cents,stock_demo,is_active from public.products order by sku) p;",
+          'Compare existing reference and operator-edited products'), originalCatalog);
+        assert.equal(sql(db, "select bool_and(catalog_status='reference') from public.products;", 'Existing products remain reference'), 't');
+        sql(db, "delete from public.products where category_id='qa-preservation'; delete from public.categories where id='qa-preservation';", 'Remove isolated fixtures');
+        globalThis.console.log('PASS: reference and operator-edited descriptions, disclosure, IDs, prices, stock and categories survive the commercial catalog upgrade.');
+      }
       if (mode === 'upgrade' && file === correction) {
         sql(db, seed, 'Reference catalog');
         reserve(db, 3);

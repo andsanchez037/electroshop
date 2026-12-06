@@ -187,27 +187,6 @@ end $$;
 revoke all on function public.catalog_media_transition(uuid,uuid,text,jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.catalog_media_transition(uuid,uuid,text,jsonb) to service_role;
 
--- Replace the original reference copy only. Preserve operator-edited descriptions.
-update public.products p set description = v.commercial_copy
-from (values
-  ('ES-C001','Un conjunto ficticio de 20 resistencias para explorar divisores de voltaje en prácticas académicas.','Juego de 20 resistencias para armar divisores de voltaje.'),
-  ('ES-C002','Indicadores de 5 mm para experimentar con señales luminosas. Especificaciones ilustrativas.','Paquete de indicadores violetas de 5 mm para señales luminosas.'),
-  ('ES-C003','Selección demo de capacitores para estudiar filtrado y temporización en circuitos sencillos.','Selección de capacitores cerámicos para circuitos de filtrado y temporización.'),
-  ('ES-C004','Diez pulsadores ficticios de montaje para ejercicios de entradas digitales.','Juego de diez pulsadores de montaje para entradas digitales.'),
-  ('ES-D001','Placa ficticia para imaginar proyectos con entradas y salidas digitales. No representa un modelo comercial.','Placa de referencia para prototipos con entradas y salidas digitales.'),
-  ('ES-D002','Base demo de 400 puntos para planear conexiones sin soldadura en el aula.','Base de 400 puntos para organizar conexiones sin soldadura.'),
-  ('ES-D003','Juego ficticio de cables para distribuir conexiones en montajes de aprendizaje.','Juego de cables puente para distribuir conexiones en un prototipo.'),
-  ('ES-D004','Módulo conceptual para explorar lecturas de iluminación y automatización educativa.','Módulo de referencia para proyectos de detección de luz.'),
-  ('ES-H001','Instrumento ficticio para presentar mediciones básicas. No usar estos datos como guía de seguridad eléctrica.','Instrumento de referencia para mediciones básicas. Consulta la ficha del fabricante antes de usar un equipo real.'),
-  ('ES-H002','Herramienta demo para ilustrar el equipamiento de una mesa de prototipado.','Pinza de corte fino para el banco de trabajo.'),
-  ('ES-H003','Soporte conceptual de banco para organizar prácticas supervisadas de montaje.','Soporte de banco para mantener el área de soldadura organizada.'),
-  ('ES-H004','Estuche ficticio de seis puntas para proyectos de electrónica educativa.','Estuche de seis puntas para trabajos de precisión en electrónica.'),
-  ('ES-E001','Fuente conceptual para maquetas de laboratorio. Datos de demostración, sin certificación ni uso real.','Fuente de banco de referencia para prototipos.'),
-  ('ES-E002','Soporte ficticio para dos pilas AA destinado a ejemplos de alimentación portátil.','Soporte para dos pilas AA en montajes de alimentación portátil.'),
-  ('ES-E003','Módulo conceptual para estudiar regulación de tensión en proyectos de clase.','Módulo de referencia para proyectos de regulación de tensión.'),
-  ('ES-E004','Cable demo de un metro para representar conexiones de alimentación de baja tensión.','Cable USB de un metro para conexiones de alimentación de baja tensión.')
-) v(sku, original_copy, commercial_copy)
-where p.sku=v.sku and p.description=v.original_copy;
-
--- Existing products keep the reference status, IDs, prices and quantities.
+-- Preserve all existing descriptions, including demonstration disclosures and
+-- operator edits, as well as reference status, IDs, prices and quantities.
 commit;
