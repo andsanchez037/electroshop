@@ -39,7 +39,7 @@ export function CatalogStatus({ status, retry }: { status: 'loading' | 'error'; 
     <button type="button" className="button secondary" onClick={retry}>Reintentar</button></section>;
 }
 
-export function OrderSummary({ lines, shipping, children }: { lines: readonly ReviewedLine[]; shipping?: bigint; children?: React.ReactNode }) {
+export function OrderSummary({ lines, shipping, totalLabel = 'Total', children }: { lines: readonly ReviewedLine[]; shipping?: bigint; totalLabel?: string; children?: React.ReactNode }) {
   const count = itemCount(lines);
   const sum = subtotal(lines);
   const valid = !lines.some(line => line.issue);
@@ -49,7 +49,7 @@ export function OrderSummary({ lines, shipping, children }: { lines: readonly Re
     <dl>
       <div><dt>Subtotal</dt><dd>{valid ? formatCents(sum) : 'Por revisar'}</dd></div>
       {shipping !== undefined && <div><dt>Entrega simulada</dt><dd>{formatCents(shipping)}</dd></div>}
-      <div className="order-total"><dt>Total <span>MXN</span></dt><dd>{valid ? formatCents(sum + (shipping ?? 0n)) : 'Por revisar'}</dd></div>
+      <div className="order-total"><dt>{totalLabel} <span>MXN</span></dt><dd>{valid ? formatCents(sum + (shipping ?? 0n)) : 'Por revisar'}</dd></div>
     </dl>
     {children}
   </aside>;

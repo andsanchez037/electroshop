@@ -11,7 +11,7 @@ export function assertPublicEnvironment(values, options = {}) {
   }
   for (const [name, value] of Object.entries(values)) {
     if (!name.startsWith('PUBLIC_')) continue;
-    if (!['PUBLIC_CATALOG_MODE', 'PUBLIC_SUPABASE_URL', 'PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'PUBLIC_SITE_URL', 'PUBLIC_SITE_NAME', 'PUBLIC_INDEXING_ENABLED'].includes(name)
+    if (!['PUBLIC_CATALOG_MODE', 'PUBLIC_SUPABASE_URL', 'PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'PUBLIC_SITE_URL', 'PUBLIC_SITE_NAME', 'PUBLIC_INDEXING_ENABLED', 'PUBLIC_ORDERS_WHATSAPP'].includes(name)
       || /SECRET|SERVICE_ROLE|PASSWORD|TOKEN/i.test(name)
       || (value && /sb_secret_|service_role|-----BEGIN .*PRIVATE KEY|^eyJ/.test(value))) {
       throw new Error('Variable PUBLIC_* potencialmente secreta; nombre y valor omitidos.');
@@ -27,6 +27,9 @@ export function assertPublicEnvironment(values, options = {}) {
   }
   if (values.PUBLIC_INDEXING_ENABLED && !['true', 'false'].includes(values.PUBLIC_INDEXING_ENABLED)) {
     throw new Error('PUBLIC_INDEXING_ENABLED requiere true o false; valor omitido.');
+  }
+  if (values.PUBLIC_ORDERS_WHATSAPP && !/^52\d{10}$/.test(values.PUBLIC_ORDERS_WHATSAPP)) {
+    throw new Error('PUBLIC_ORDERS_WHATSAPP requiere 52 y 10 dígitos; valor omitido.');
   }
   const suppliedUrl = values.PUBLIC_SUPABASE_URL;
   if (suppliedUrl !== undefined && suppliedUrl !== '') {

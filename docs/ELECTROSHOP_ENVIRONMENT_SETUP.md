@@ -10,6 +10,7 @@ Copia `web/.env.electroshop.example` a `web/.env` o usa el mecanismo local de Ne
 | `PUBLIC_SITE_URL` | Origen canónico HTTPS | Condicional | Pública | Dominio verificado en Netlify | `web/.env` | Build y Functions | Separar staging y producción | Sin canónicos ni indexación y ventas live cerradas |
 | `PUBLIC_SITE_NAME` | Nombre de metadatos | Opcional | Pública | Operador | `web/.env` | Build | Nombre público autorizado | Electro Shop |
 | `PUBLIC_INDEXING_ENABLED` | Consentimiento operativo para indexar | Opcional | Pública | Operador | `web/.env` | Build y Functions para el rebuild | Solo contexto de producción aprobado | Noindex y sitemap vacío |
+| `PUBLIC_ORDERS_WHATSAPP` | Número que recibe los pedidos del carrito | Opcional | Pública | Titular | `web/.env` | Build, definido en `netlify.toml` | 52 y 10 dígitos | Checkout en simulación |
 | `APP_BASE_URL` | Origen confiable de Functions y callbacks | Requerida para comercio | Servidor | Sitio Netlify o loopback local | `web/.env` | Build y Functions | Loopback local y HTTPS externo | Functions comerciales cerradas |
 | `COMMERCE_SUPABASE_URL` | Origen de Supabase para Functions | Condicional | Servidor | Supabase API Settings | `web/.env` | Functions | Loopback local y HTTPS externo | Comercio cerrado |
 | `COMMERCE_SUPABASE_PUBLISHABLE_KEY` | Clave para verificar sesión en Functions | Condicional | Servidor | Supabase API Keys | `web/.env` | Functions | Publishable del ambiente | Comercio cerrado |
