@@ -294,3 +294,5 @@ select {
 @media (prefers-reduced-motion: no-preference) {
   a, button { transition: color .14s, background-color .14s, border-color .14s; }
 }
+.whatsapp-form { margin-top: 1rem; }
+.whatsapp-form .delivery-fields + .shop-fine-print { margin-top: 1rem; }

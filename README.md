@@ -155,6 +155,14 @@ En `/checkout`, elige recoger en tienda sin cargo o envío estándar simulado de
 
 Para repetir el recorrido a 360 y 1440 px, ejecuta `npm.cmd run build` y `npm.cmd run smoke` desde `web` en una copia de prueba sin credenciales reales. Para Supabase, construye esa copia con los valores públicos del stack desechable en loopback y ejecuta `npm.cmd run smoke -- --supabase-local`. El detalle y los resultados están en el handoff. [CP005_HANDOFF.md](docs/CP005_HANDOFF.md)
 
+## Pedidos por WhatsApp
+
+Con `PUBLIC_ORDERS_WHATSAPP` definido (52 y 10 dígitos, en `netlify.toml`), `/checkout` pide nombre, método de entrega, código postal y ciudad, y abre WhatsApp con productos, subtotal y folio ya escritos. El envío y el pago se acuerdan en la conversación. El cliente debe tocar enviar. El carrito se conserva hasta que lo vacíe.
+
+El sitio no cobra, no aparta inventario y no registra estos pedidos en administración. Confirma precio y existencias antes de cobrar, porque el cliente puede editar el mensaje. Sin la variable, el checkout vuelve a la simulación. Si se habilita el checkout comercial, ese flujo tiene prioridad.
+
+Para probarlo desde `web`, agrega `PUBLIC_ORDERS_WHATSAPP` a `.env`, ejecuta `npm.cmd run dev`, agrega un producto y continúa con el pedido. Los builds locales sin la variable y el smoke conservan el recorrido DEMO.
+
 ## CP-006 — aceptación y reproducción local
 
 Netlify publicó `main` en `b3d2ded` en 12 segundos y mantiene la publicación automática habilitada, según la evidencia presentada para el cierre. El usuario confirmó el funcionamiento en producción del catálogo, las fichas, el carrito, el checkout DEMO y el acceso de administrador. Para la revisión de demo, abre el sitio, recarga una ficha por SKU, agrega un producto, revisa el carrito y completa el checkout con datos ficticios. El ingreso a `/admin` requiere una cuenta autorizada. [Sitio publicado](https://electroshopmzt.netlify.app/) · [Evidencia y límites de verificación](docs/CP006_CHECKPOINT.md)

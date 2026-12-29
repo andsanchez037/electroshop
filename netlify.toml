@@ -5,3 +5,5 @@
 
 [build.environment]
   NODE_VERSION = "24"
+  # Número público que recibe los pedidos del carrito. Quitarlo devuelve el checkout a la simulación.
+  PUBLIC_ORDERS_WHATSAPP = "526692455483"

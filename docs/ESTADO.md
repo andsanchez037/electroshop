@@ -334,6 +334,13 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Edge y Supabase local validaron la carrera entre el worker y la consulta administrativa en ambos órdenes, con una sola consulta por intento, espera compartida tras 429, pago conservado y eventos sin duplicados. [Matriz](CP015_ACCEPTANCE_MATRIX.md)
 - Pasaron TypeScript, lint y tres pruebas Vitest del worker. El recorrido integrado usó paquetería simulada y la opción `--tracking-race`. Staging alojado permanece pendiente de acceso y autorización específica.
 
+### 2026-12-28 — Pedidos por WhatsApp / PASS_LOCAL
+
+- Solicitud directa del titular: acordar envío y pago por chat al completar el carrito. El checkout abre WhatsApp con el pedido escrito. Pagos, paquetería y notificaciones automáticas siguen apagados.
+- Rutas: `web/src/data/whatsapp-order.ts`, `web/src/components/cart/WhatsappCheckout.tsx`, `GuestCheckout.tsx`, `CartPage.tsx`, `CartContent.tsx`, `web/src/styles/global.css`, `web/src/pages/acerca.astro`, `web/scripts/public-env.mjs` y `netlify.toml`. Sin migraciones ni dependencias nuevas.
+- Pasaron `npm run check`, `lint`, `test` (188) y `build`. El smoke DEMO pasó completo con Chromium en lugar de Edge. El recorrido de WhatsApp pasó con axe a 360 y 1440 px en claro y oscuro, con `wa.me` interceptado. No se repitió pgTAP porque la base no cambió.
+- Pendiente: envío real desde un teléfono, publicación autorizada, catálogo y existencias verificados y políticas aprobadas. El aviso de privacidad definitivo debe mencionar la atención por WhatsApp.
+
 ### 2026-12-29 — Correcciones del catálogo autorizadas por el usuario / PASS_LOCAL
 
 - **Rama:** `claude/quirky-ramanujan-2wgd0r`. Alcance: los ocho puntos de la revisión de `/catalogo`. No inicia otro checkpoint ni cambia colores o tipografías.
@@ -362,7 +369,7 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Productos:** 340 fichas de referencia nuevas, 420 en total y 20 tipos. Siguen series normalizadas (E12, 74HC, 78xx) y modelos comunes, con SKU, textos, precios, existencias e ilustraciones propios. Rutas: `web/src/data/catalog-series.ts` y `web/src/components/product-drawings.tsx`.
 - **Funciones:** `/calculadoras` (resistencia para LED y código de colores), sugerencias en el buscador y vistos recientemente con botón para borrar. El historial guarda hasta nueve SKU en `electroshop-recent`, solo en el navegador; `shopping-smoke.mjs` ahora verifica que contenga únicamente SKU.
 - **Corrección:** a 320 px el selector de tema ya no tapa el logotipo.
-- **Fuera de alcance:** cuentas de cliente, facturas, promociones y más vendidos requieren backend, datos reales o decisiones comerciales; WhatsApp requiere un número autorizado.
+- **Fuera de alcance:** cuentas de cliente, facturas, promociones y más vendidos requieren backend, datos reales o decisiones comerciales. El pedido por WhatsApp ya llegó desde `main`.
 - **Comandos:** check, lint, 196 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Axe sin infracciones en las vistas nuevas.
 - **No ejecutado:** pgTAP, migraciones y smoke administrativo; requieren Docker y Supabase locales. Sus conteos pasaron a 420. El seed regenerado **no se aplicó** a ninguna base.
 

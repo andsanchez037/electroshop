@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { cartSignature, reconcileCart } from '../../data/cart';
 import { cartCsv, cartText, listNotice } from '../../data/cart-list';
 import { cart, useCart } from '../../data/cart-store';
+import { ordersWhatsapp } from '../../data/whatsapp-order';
 import { CatalogStatus, EmptyCart, OrderSummary, ShoppingLines, useShoppingCatalog } from './CartContent';
 
 export default function CartPage() {
@@ -90,7 +91,7 @@ export default function CartPage() {
             <OrderSummary lines={reviewed}>
               {blocked ? <p className="shop-warning">Resuelve los cambios de disponibilidad para continuar.</p>
                 : <a href="/checkout" className="button shop-primary">Continuar con el pedido</a>}
-              <p className="shop-fine-print">El costo de entrega se muestra al elegir un método.</p>
+              <p className="shop-fine-print">{ordersWhatsapp ? 'El pedido se envía por WhatsApp. Ahí se acuerdan el envío y el pago.' : 'El costo de entrega se muestra al elegir un método.'}</p>
               {!blocked && <div className="cart-list-tools">
                 <button type="button" className="text-button" onClick={() => void copyList()}>Copiar lista</button>
                 <button type="button" className="text-button" onClick={downloadList}>Descargar para Excel</button>
