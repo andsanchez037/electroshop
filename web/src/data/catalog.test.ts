@@ -1,20 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { categories, filterProducts, findProduct, formatPrice, products, productUrl } from './catalog';
+import { productType, productTypes } from './catalog-extra.ts';
 
 describe('Contrato del catálogo demo', () => {
+  it('clasifica cada producto en un tipo de su propia categoría', () => {
+    for (const product of products) expect(productType(product.sku)?.category, product.sku).toBe(product.category);
+    for (const type of productTypes) expect(filterProducts(products, '', '', false, { type: type.id }).length, type.id).toBeGreaterThan(0);
+    expect(productType('toString')).toBeUndefined();
+  });
+  it('filtra por tipo, rango de precio incluyente y favoritos', () => {
+    const skus = (...filters: Parameters<typeof filterProducts> extends [unknown, ...infer Rest] ? Rest : never) =>
+      filterProducts(products, ...filters).map(product => product.sku);
+    expect(skus('', '', false, { type: 'pantallas' })).toEqual(['ES-D018', 'ES-D021']);
+    expect(skus('', '', false, { minCents: 24900, maxCents: 25900 })).toEqual(['ES-D001', 'ES-H015']);
+    expect(skus('', '', false, { minCents: 200, maxCents: 100 })).toEqual([]);
+    expect(skus('', '', false, { skus: ['ES-E001', 'NO-EXISTE'] })).toEqual(['ES-E001']);
+    expect(skus('', '', false, { skus: [] })).toEqual([]);
+  });
   it('encuentra palabras separadas, en cualquier orden y por descripción', () => {
     const skus = (query: string) => filterProducts(products, query).map(product => product.sku);
-    expect(skus('placa desarrollo')).toEqual(['ES-D001']);
+    expect(skus('placa desarrollo')[0]).toBe('ES-D001');
     expect(skus('aurora sensor')).toEqual(['ES-D004']);
     expect(skus('cables 40')).toEqual(['ES-D003']);
     expect(skus('cables para puente')).toEqual(['ES-D003']);
-    expect(skus('pilas aa')).toEqual(['ES-E002']);
+    expect(skus('pilas aa')).toEqual(['ES-E002', 'ES-E020']);
     expect(skus('sensor inexistente')).toEqual([]);
   });
-  it('contiene 16 SKU únicos y cuatro categorías con cuatro productos', () => {
-    expect(products).toHaveLength(16);
-    expect(new Set(products.map(p => p.sku)).size).toBe(16);
-    for (const category of categories) expect(filterProducts(products, '', category.id)).toHaveLength(4);
+  it('contiene 80 SKU únicos en cuatro categorías y conserva los 16 originales', () => {
+    expect(products).toHaveLength(80);
+    expect(products.slice(0, 16).map(product => product.sku)).toEqual(['C', 'D', 'H', 'E'].flatMap(letter => [1, 2, 3, 4].map(n => `ES-${letter}00${n}`)));
+    expect(new Set(products.map(p => p.sku)).size).toBe(80);
+    expect(categories.map(category => filterProducts(products, '', category.id).length)).toEqual([20, 24, 16, 20]);
     for (const product of products) {
       expect(Number.isInteger(product.price_cents) && product.price_cents >= 0).toBe(true);
       expect(Number.isInteger(product.stock_demo) && product.stock_demo >= 0).toBe(true);
@@ -22,10 +38,10 @@ describe('Contrato del catálogo demo', () => {
     }
   });
   it('busca por nombre sin acentos, mayúsculas ni espacios externos', () => {
-    expect(filterProducts(products, '  PRECISION  ').map(p => p.sku)).toEqual(['ES-H004']);
+    expect(filterProducts(products, '  PRECISION  ').map(p => p.sku)).toEqual(['ES-H004', 'ES-H011']);
   });
   it('busca SKU parcial o completo sin distinguir mayúsculas', () => {
-    expect(filterProducts(products, 'es-d')).toHaveLength(4);
+    expect(filterProducts(products, 'es-d')).toHaveLength(24);
     expect(filterProducts(products, ' es-d001 ')).toHaveLength(1);
     expect(findProduct(' es-D001 ')?.name).toBe('Placa de desarrollo Nova');
   });
@@ -34,7 +50,7 @@ describe('Contrato del catálogo demo', () => {
     expect(filterProducts(products, '<script>')).toEqual([]);
   });
   it('combina texto, categoría y disponibilidad y devuelve cero resultados', () => {
-    expect(filterProducts(products, 'ES-C', 'componentes', true)).toHaveLength(3);
+    expect(filterProducts(products, 'ES-C', 'componentes', true)).toHaveLength(18);
     expect(filterProducts(products, 'ES-C', 'energia', true)).toEqual([]);
     expect(filterProducts([], '', '', true)).toEqual([]);
   });

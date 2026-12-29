@@ -115,3 +115,5 @@ html:has(.cart-drawer[open]) { overflow: hidden; }
 .policy-links { margin-block-start: 1.5rem; }
 .policy-links a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
 .verified-product-image { display: block; inline-size: 100%; block-size: auto; }
+.cart-list-tools { display: flex; flex-wrap: wrap; gap: 0 1.1rem; margin-top: .65rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+.cart-list-tools p { flex-basis: 100%; }

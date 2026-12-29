@@ -22,9 +22,9 @@ commit;
 `;
 if (process.argv.includes('--check')) {
   if ((await readFile(target, 'utf8')).replaceAll('\r\n', '\n') !== sql) {
-    globalThis.console.error('FAIL: seed.sql no coincide con los 16 productos de referencia.');
+    globalThis.console.error(`FAIL: seed.sql no coincide con los ${products.length} productos de referencia.`);
     process.exitCode = 1;
-  } else globalThis.console.log('PASS: seed reproducible para los 16 productos de referencia.');
+  } else globalThis.console.log(`PASS: seed reproducible para los ${products.length} productos de referencia.`);
 } else {
   await writeFile(target, sql, 'utf8');
   globalThis.console.log('Seed SQL generado localmente; no se ejecutó contra ninguna base.');

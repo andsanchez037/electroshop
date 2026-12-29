@@ -6,6 +6,11 @@ import process from 'node:process';
 import { chromium } from 'playwright-core';
 import axe from 'axe-core';
 import { exerciseShopping } from './shopping-smoke.mjs';
+import { filterProducts, products } from '../src/data/catalog.ts';
+
+const allProducts = `${products.length} de ${products.length} productos`;
+const byPrice = [...products].sort((a, b) => a.price_cents - b.price_cents);
+const productCount = (...filters) => `${filterProducts(products, ...filters).length} de ${products.length} productos`;
 
 // Servidor estático exclusivo del test. No despliega ni contacta servicios externos.
 const root = resolve('dist');
@@ -58,7 +63,7 @@ try {
     for (const [route, label] of [['/', 'inicio'], ['/catalogo', 'catalogo'], ['/producto?sku=ES-D001', 'producto'], ['/acerca', 'acerca']]) {
       const response = await page.goto(`http://127.0.0.1:4322${route}`);
       assert.equal(response.status(), 200);
-      if (label === 'catalogo') await page.getByText('16 de 16 productos').waitFor();
+      if (label === 'catalogo') await page.getByText(allProducts).waitFor();
       if (label === 'producto') await page.getByRole('heading', { name: 'Placa de desarrollo Nova' }).waitFor();
       if (label === 'inicio') {
         await page.locator('.featured').scrollIntoViewIfNeeded();
@@ -84,19 +89,19 @@ try {
   assert.equal(await page.locator(':focus').getAttribute('id'), 'contenido');
   await page.getByRole('searchbox').fill('es-d001');
   await page.getByRole('button', { name: 'Buscar en el catálogo' }).click();
-  await page.getByText('1 de 16 productos').waitFor();
+  await page.getByText(productCount('es-d001')).waitFor();
   await page.getByLabel('Buscar por nombre o SKU', { exact: true }).fill('ES-C');
   await page.getByLabel('Categoría', { exact: true }).selectOption('componentes');
   await page.getByLabel('Solo disponibles', { exact: true }).check();
-  await page.getByText('3 de 16 productos').waitFor();
+  await page.getByText(productCount('ES-C', 'componentes', true)).waitFor();
   await page.getByLabel('Buscar por nombre o SKU', { exact: true }).fill('inexistente');
   await page.getByRole('heading', { name: 'No encontramos coincidencias' }).waitFor();
   await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
-  await page.getByText('16 de 16 productos').waitFor();
+  await page.getByText(allProducts).waitFor();
   await page.getByLabel('Ordenar').selectOption('price-asc');
-  assert.match(await page.locator('.product-card').first().innerText(), /ES-E002/);
+  assert.match(await page.locator('.product-card').first().innerText(), new RegExp(byPrice[0].sku));
   await page.getByLabel('Ordenar').selectOption('price-desc');
-  assert.match(await page.locator('.product-card').first().innerText(), /ES-E001/);
+  assert.match(await page.locator('.product-card').first().innerText(), new RegExp(byPrice.at(-1).sku));
   await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
   assert.equal(await page.getByLabel('Ordenar').inputValue(), '');
   await page.getByRole('link', { name: /Placa de desarrollo Nova/ }).click();
@@ -151,7 +156,7 @@ async function exerciseThemes(page) {
       await page.goto(site+route);
       await color('dark');
       if (label === 'inicio') { await page.locator('.featured').scrollIntoViewIfNeeded(); await page.locator('.product-card').first().waitFor(); }
-      if (label === 'catalogo') await page.getByText('16 de 16 productos').waitFor();
+      if (label === 'catalogo') await page.getByText(allProducts).waitFor();
       if (label === 'producto') await page.getByRole('heading',{name:'Placa de desarrollo Nova',exact:true}).waitFor();
       if (label === 'admin-acceso') await page.locator('.admin-panel h2').waitFor();
       assert.ok(await page.evaluate(()=>globalThis.document.documentElement.scrollWidth<=globalThis.innerWidth),`${label} [dark] ${width}`);
@@ -170,7 +175,7 @@ async function exerciseThemes(page) {
 
 async function exerciseReleaseRoutes(page, localSupabase) {
   const routes = [
-    ['/catalogo', () => page.getByText('16 de 16 productos'), false],
+    ['/catalogo', () => page.getByText(allProducts), false],
     ['/producto?sku=ES-D001', () => page.getByRole('heading', { name: 'Placa de desarrollo Nova' }), false],
     ['/carrito', () => page.getByRole('heading', { name: 'Tu carrito está vacío' }), true],
     ['/checkout', () => page.getByRole('heading', { name: 'Tu carrito está vacío' }), true],

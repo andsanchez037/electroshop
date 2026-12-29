@@ -3,6 +3,8 @@ import { categories, normalize, formatPrice, stockLimit, type Product } from '..
 import { loadStoreProducts } from '../data/checkout-client';
 import ProductGallery from './ProductGallery';
 import ProductCard from './ProductCard';
+import FavoriteButton from './FavoriteButton';
+import { productType } from '../data/catalog-extra.ts';
 import { AddToCart } from './cart/CartControls';
 
 export default function ProductDetail({ loader = loadStoreProducts }: { loader?: () => Promise<readonly Product[]> }) {
@@ -32,7 +34,10 @@ export default function ProductDetail({ loader = loadStoreProducts }: { loader?:
   if (!product) return <section className="empty"><h1>Producto no encontrado</h1><p>El SKU no existe en el catálogo.</p><a className="button" href="/catalogo">Explorar catálogo</a></section>;
 
   const category = categories.find(item => item.id === product.category);
-  const related = items.filter(item => item.category === product.category && item.sku !== product.sku).slice(0, 4);
+  const type = productType(product.sku);
+  const siblings = items.filter(item => item.category === product.category && item.sku !== product.sku);
+  const related = [...siblings.filter(item => type && productType(item.sku)?.id === type.id),
+    ...siblings.filter(item => !type || productType(item.sku)?.id !== type.id)].slice(0, 4);
 
   const commercial = product.commercialStock !== undefined;
   const reference = product.catalogStatus !== 'verified';
@@ -41,7 +46,8 @@ export default function ProductDetail({ loader = loadStoreProducts }: { loader?:
   return <>
     <nav className="breadcrumb" aria-label="Ruta del producto">
       <a href="/">Inicio</a><a href="/catalogo">Catálogo</a>
-      <a href={`/catalogo?categoria=${product.category}`}>{category?.name}</a><span aria-current="page">{product.sku}</span>
+      <a href={`/catalogo?categoria=${product.category}`}>{category?.name}</a>
+      {type && <a href={`/catalogo?categoria=${product.category}&tipo=${type.id}`}>{type.name}</a>}<span aria-current="page">{product.sku}</span>
     </nav>
     <article className="detail-grid">
       <ProductGallery key={product.sku} product={product} />
@@ -60,6 +66,7 @@ export default function ProductDetail({ loader = loadStoreProducts }: { loader?:
         </p>
         {(!commercial || reference) && <p className="shop-fine-print">Precio y existencias de referencia.</p>}
         {(!commercial || !reference) && <div className="detail-purchase"><AddToCart key={product.sku} product={product} /></div>}
+        <FavoriteButton sku={product.sku} name={product.name} labelled />
         <section className="detail-description" aria-labelledby="product-description-title">
           <h2 id="product-description-title">Descripción</h2><p>{product.description}</p>
         </section>

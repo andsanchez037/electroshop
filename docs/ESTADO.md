@@ -346,3 +346,12 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Comandos:** check, lint, 187 Vitest y build PASS. Axe sin infracciones en claro y oscuro.
 - **Smoke:** `npm run smoke` no se ejecutó tal cual porque el entorno no tiene Edge. Una copia temporal con Chromium pasó completa tras añadir una espera de 150 ms antes de comprobar el foco al cerrar el carrito (`shopping-smoke.mjs:71`). Sin esa espera falla también en la versión anterior a estos cambios. `admin-local-smoke.mjs` solo actualizó un selector y no se ejecutó: requiere Supabase local.
 - **Pendiente:** repetir el smoke en Edge, prueba con lector de pantalla y fotografías reales autorizadas. A 320 px el logotipo se encima con el selector de tema; es previo y queda fuera de este alcance.
+
+### 2026-12-29 — Ampliación del catálogo autorizada por el usuario / PASS_LOCAL · BLOCKED_EXTERNAL para leer la tienda de referencia
+
+- **Alcance:** 64 productos de referencia nuevos (80 en total; los 16 originales no cambian), 17 tipos de producto y funciones de catálogo y carrito. Rama `claude/quirky-ramanujan-2wgd0r`.
+- **Fuente:** la red del entorno bloquea `dipmecatronica.com`, así que no se extrajo nada del sitio. Se usó el análisis de `docs/grill_original.md` y la lista de categorías que muestra un buscador público. Textos, precios, existencias e ilustraciones son propios y de referencia, conforme a `PROJECT.md`.
+- **Funciones:** filtros por tipo y rango de precio, favoritos guardados en el navegador (`electroshop-favorites`), vista de lista, unidades visibles cuando quedan cinco o menos, relacionados por tipo, y lista del carrito para copiar o descargar en CSV con el aviso de que no es una cotización.
+- **Datos:** el tipo se resuelve por SKU en `web/src/data/catalog-extra.ts`; no hay migración. `supabase/seed.sql` se regeneró y **no se aplicó** a ninguna base. Con `PUBLIC_CATALOG_MODE=supabase`, los productos nuevos aparecen solo después de aplicar el seed.
+- **Comandos:** check, lint, 193 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms descrita en la entrada anterior. Axe sin infracciones en catálogo, ficha y carrito.
+- **No ejecutado:** pgTAP, migraciones y smoke administrativo; requieren Docker y Supabase locales. Solo se actualizaron sus conteos de 16 a 80.

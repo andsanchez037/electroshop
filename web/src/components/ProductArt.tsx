@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { CategoryId } from '../data/catalog';
+import { extraDrawings } from './product-drawings';
 
 const line = { stroke: 'currentColor', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 const dark = '#23282a';
@@ -8,6 +9,7 @@ const range = (count: number) => Array.from({ length: count }, (_, index) => ind
 
 /** Dibujos propios de las fichas de referencia. Un SKU sin dibujo usa el de su categoría. */
 const drawings: Readonly<Record<string, ReactNode>> = {
+  ...extraDrawings,
   'ES-C001': range(3).map(n => <g key={n} transform={`translate(0 ${n * 38})`}>
     <path d="M28 42h184" stroke={metal} strokeWidth="4" /><rect x="78" y="29" width="84" height="26" rx="11" fill="#c9b48c" />
     <path d="M94 29v26M108 29v26" stroke="#a8362b" strokeWidth="7" /><path d="M122 29v26" stroke="#6b4327" strokeWidth="7" /><path d="M146 29v26" stroke="#b08a2e" strokeWidth="6" />

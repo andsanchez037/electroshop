@@ -9,7 +9,7 @@ insert into public.products(id,sku,name,description,category_id,price_cents,is_a
  ('a3333333-3333-4333-8333-333333333333','QA-CP8-VISIBLE','Referencia','Fixture local','componentes',100,true),
  ('a4444444-4444-4444-8444-444444444444','QA-CP8-HIDDEN','Oculto','Fixture local','componentes',100,false);
 insert into public.product_specifications values ('a3333333-3333-4333-8333-333333333333',0,'Medida','10'),('a4444444-4444-4444-8444-444444444444',0,'Medida','20');
-select is((select count(*) from public.products where sku like 'ES-%' and catalog_status='reference'),16::bigint,'El seed existente conserva las 16 referencias');
+select is((select count(*) from public.products where sku like 'ES-%' and catalog_status='reference'),80::bigint,'El seed existente contiene las 80 referencias');
 select ok((select relrowsecurity from pg_class where oid='public.product_media'::regclass),'RLS activo en fotos');
 select ok((select relrowsecurity from pg_class where oid='public.product_specifications'::regclass),'RLS activo en especificaciones');
 select ok((select relrowsecurity from pg_class where oid='electroshop_private.product_media_operations'::regclass),'RLS activo en operaciones');

@@ -45,15 +45,16 @@ Abre http://127.0.0.1:4321. `npm.cmd` evita el bloqueo de npm.ps1 sin cambiar la
 | Ruta | Comprobar |
 | --- | --- |
 | `/` | Buscador, categorías y cuatro destacados con enlaces funcionales |
-| `/catalogo` | 16 productos de referencia, búsqueda, categoría, disponibilidad, orden, filtros aplicados y restablecimiento |
-| `/catalogo?q=placa+desarrollo` | Placa Nova: palabras separadas, en cualquier orden |
-| `/catalogo?categoria=componentes&disponibles=1&orden=price-asc` | Tres productos; al abrir uno y volver se conservan filtros y orden |
+| `/catalogo` | 80 productos de referencia, búsqueda, categoría, tipo, precio, favoritos, vista de lista, disponibilidad, orden, filtros aplicados y restablecimiento |
+| `/catalogo?q=placa+desarrollo` | Placas, con Nova al inicio: palabras separadas, en cualquier orden |
+| `/catalogo?tipo=sensores&vista=lista` | Siete sensores en vista de lista |
+| `/catalogo?categoria=componentes&disponibles=1&orden=price-asc` | 18 productos; al abrir uno y volver se conservan filtros y orden |
 | `/catalogo?q=es-d001` | Un resultado sin distinguir mayúsculas |
-| `/catalogo?categoria=energia` | Cuatro productos de Energía |
+| `/catalogo?categoria=energia` | 20 productos de Energía |
 | `/producto?sku=ES-D001` | Descripción, precio MXN, SKU, 8 unidades demo, cantidad |
 | `/producto?sku=ES-C003` | Sin stock demo, cantidad deshabilitada |
 | `/producto?sku=INVALIDO` | Producto no encontrado y enlace para volver |
-| `/carrito` | Cantidades por SKU, disponibilidad, subtotal MXN y acceso a la simulación |
+| `/carrito` | Copiar la lista o descargarla en CSV, cantidades por SKU, disponibilidad, subtotal MXN y acceso a la simulación |
 | `/checkout` | Revisión, entrega simulada y confirmación temporal |
 | `/acerca` | Alcance y límites |
 | `/no-existe` | Página 404 |
@@ -86,12 +87,12 @@ Resultados auténticos e incidencias: [docs/ESTADO.md](docs/ESTADO.md). Las prue
 - `web/src/pages/`: Astro estático; inicio, catálogo, producto por query SKU, acerca y 404.
 - `web/src/layouts/Layout.astro`: HTML en español, metadatos, header con buscador GET, navegación, skip link y footer.
 - `web/src/components/`: catálogo/detalle React hidratados, tarjetas e ilustraciones reutilizables; destacados del inicio renderizados estáticamente.
-- `web/src/data/catalog.ts`: contrato tipado, 16 productos, cuatro categorías, precios enteros en centavos y adaptador local pequeño `loadProducts`.
+- `web/src/data/catalog.ts` y `catalog-extra.ts`: contrato tipado, 80 productos, cuatro categorías, 17 tipos, precios enteros en centavos y adaptador local pequeño `loadProducts`.
 - `web/src/styles/global.css`: Tailwind compilado mediante Vite y estilos originales responsive; sin CDN, fuentes ni imágenes remotas.
 - `web/scripts/smoke.mjs`: navegador y evidencia reproducible.
 - `web/*config*`, `web/package.json`, `web/package-lock.json`: configuración y dependencias reproducibles. Testing Library, jsdom, axe y Playwright Core se usan solo para verificación.
 
-En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega el flujo funcional descrito abajo. Se conservan el wordmark temporal y las ilustraciones SVG propias. Las 16 fichas de referencia tienen un dibujo cada una; los demás SKU sin fotografía usan el de su categoría (`ProductArt.tsx`).
+En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega el flujo funcional descrito abajo. Se conservan el wordmark temporal y las ilustraciones SVG propias. Las 80 fichas de referencia tienen un dibujo cada una; los demás SKU sin fotografía usan el de su categoría (`ProductArt.tsx` y `product-drawings.tsx`).
 
 La ficha estática genérica resuelve el SKU al hidratar: requiere JavaScript y ofrece aviso si está desactivado. Actualiza el título en navegador; metadatos sociales genéricos, sin URL canónica hasta disponer de dominio autorizado. Catálogo con carga, vacío y error/reintento sin retrasos artificiales.
 
