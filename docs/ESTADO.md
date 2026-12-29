@@ -333,3 +333,10 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 
 - Edge y Supabase local validaron la carrera entre el worker y la consulta administrativa en ambos órdenes, con una sola consulta por intento, espera compartida tras 429, pago conservado y eventos sin duplicados. [Matriz](CP015_ACCEPTANCE_MATRIX.md)
 - Pasaron TypeScript, lint y tres pruebas Vitest del worker. El recorrido integrado usó paquetería simulada y la opción `--tracking-race`. Staging alojado permanece pendiente de acceso y autorización específica.
+
+### 2026-12-28 — Pedidos por WhatsApp / PASS_LOCAL
+
+- Solicitud directa del titular: acordar envío y pago por chat al completar el carrito. El checkout abre WhatsApp con el pedido escrito. Pagos, paquetería y notificaciones automáticas siguen apagados.
+- Rutas: `web/src/data/whatsapp-order.ts`, `web/src/components/cart/WhatsappCheckout.tsx`, `GuestCheckout.tsx`, `CartPage.tsx`, `CartContent.tsx`, `web/src/styles/global.css`, `web/src/pages/acerca.astro`, `web/scripts/public-env.mjs` y `netlify.toml`. Sin migraciones ni dependencias nuevas.
+- Pasaron `npm run check`, `lint`, `test` (188) y `build`. El smoke DEMO pasó completo con Chromium en lugar de Edge. El recorrido de WhatsApp pasó con axe a 360 y 1440 px en claro y oscuro, con `wa.me` interceptado. No se repitió pgTAP porque la base no cambió.
+- Pendiente: envío real desde un teléfono, publicación autorizada, catálogo y existencias verificados y políticas aprobadas. El aviso de privacidad definitivo debe mencionar la atención por WhatsApp.

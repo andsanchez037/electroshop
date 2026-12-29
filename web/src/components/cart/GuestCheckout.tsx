@@ -7,6 +7,8 @@ import {
 } from '../../data/checkout-client';
 import { addressLength, addressLimits } from '../../data/checkout-address';
 import Checkout from './Checkout';
+import WhatsappCheckout from './WhatsappCheckout';
+import { ordersWhatsapp } from '../../data/whatsapp-order';
 import { EmptyCart } from './CartContent';
 import { policyKeys, policyNames, policyRoute, type PolicySet } from '../../data/business';
 
@@ -225,7 +227,7 @@ function GuestCheckout({ settings, publishedVersions, publishedDigests }: { sett
   </>;
 }
 
-export default function CheckoutEntry({ publishedVersions, publishedDigests }: { publishedVersions?: PolicySet['versions']; publishedDigests?: PolicySet['publishedDigests'] } = {}) {
+export default function CheckoutEntry({ publishedVersions, publishedDigests, whatsapp = ordersWhatsapp }: { whatsapp?: string; publishedVersions?: PolicySet['versions']; publishedDigests?: PolicySet['publishedDigests'] } = {}) {
   const [settings, setSettings] = useState<Settings>();
   useEffect(() => {
     let active = true;
@@ -238,5 +240,6 @@ export default function CheckoutEntry({ publishedVersions, publishedDigests }: {
     return <p role="alert" className="notice">Las condiciones publicadas se están actualizando. Tu carrito se conserva. Intenta más tarde.</p>;
   }
   if (settings.enabled) return <GuestCheckout settings={settings} publishedVersions={publishedVersions} publishedDigests={publishedDigests} />;
+  if (whatsapp) return <WhatsappCheckout number={whatsapp} />;
   return <><p className="notice checkout-notice">Simulación. No se realizará ningún cobro ni se registrará un pedido real.</p><Checkout /></>;
 }
