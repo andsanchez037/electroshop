@@ -206,7 +206,7 @@ try {
   await publicPage.goto('http://127.0.0.1:4323/catalogo');
   await publicPage.getByText('16 de 16 productos', { exact: true }).waitFor();
   phase = 'public search';
-  await publicPage.getByLabel('Nombre o SKU', { exact: true }).fill('ES-D001');
+  await publicPage.getByLabel('Buscar por nombre o SKU', { exact: true }).fill('ES-D001');
   await publicPage.getByText('1 de 16 productos', { exact: true }).waitFor();
   phase = 'network and console accounting';
   assert.equal(externalRequests, 0); assert.deepEqual(errors, []);

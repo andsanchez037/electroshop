@@ -42,9 +42,21 @@ export const products: readonly Product[] = [
 
 export const normalize = (value: string) => value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-MX');
 export const findProduct = (sku: string | null) => products.find(product => normalize(product.sku) === normalize(sku ?? ''));
+const fillerWords = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'para', 'con', 'y']);
+function searchTerms(query: string) {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  const useful = words.filter(word => !fillerWords.has(word));
+  return useful.length ? useful : words;
+}
+/** Cada palabra debe aparecer en el nombre, SKU, categoría o descripción, en cualquier orden. */
+function matches(product: Product, terms: readonly string[]) {
+  const category = categories.find(item => item.id === product.category)?.name ?? '';
+  const text = normalize(`${product.name} ${product.sku} ${category} ${product.description}`);
+  return terms.every(term => text.includes(term));
+}
 export function filterProducts(source: readonly Product[], query = '', category = '', available = false) {
-  const search = normalize(query);
-  return source.filter(product => (!search || normalize(`${product.name} ${product.sku}`).includes(search))
+  const terms = searchTerms(query);
+  return source.filter(product => matches(product, terms)
     && (!category || product.category === category) && (!available || stockLimit(product) > 0));
 }
 export const stockLimit = (product: Product) => product.commercialStock ?? product.stock_demo;

@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { categories, filterProducts, findProduct, formatPrice, products, productUrl } from './catalog';
 
 describe('Contrato del catálogo demo', () => {
+  it('encuentra palabras separadas, en cualquier orden y por descripción', () => {
+    const skus = (query: string) => filterProducts(products, query).map(product => product.sku);
+    expect(skus('placa desarrollo')).toEqual(['ES-D001']);
+    expect(skus('aurora sensor')).toEqual(['ES-D004']);
+    expect(skus('cables 40')).toEqual(['ES-D003']);
+    expect(skus('cables para puente')).toEqual(['ES-D003']);
+    expect(skus('pilas aa')).toEqual(['ES-E002']);
+    expect(skus('sensor inexistente')).toEqual([]);
+  });
   it('contiene 16 SKU únicos y cuatro categorías con cuatro productos', () => {
     expect(products).toHaveLength(16);
     expect(new Set(products.map(p => p.sku)).size).toBe(16);

@@ -85,11 +85,11 @@ try {
   await page.getByRole('searchbox').fill('es-d001');
   await page.getByRole('button', { name: 'Buscar en el catálogo' }).click();
   await page.getByText('1 de 16 productos').waitFor();
-  await page.getByLabel('Nombre o SKU', { exact: true }).fill('ES-C');
+  await page.getByLabel('Buscar por nombre o SKU', { exact: true }).fill('ES-C');
   await page.getByLabel('Categoría', { exact: true }).selectOption('componentes');
   await page.getByLabel('Solo disponibles', { exact: true }).check();
   await page.getByText('3 de 16 productos').waitFor();
-  await page.getByLabel('Nombre o SKU', { exact: true }).fill('inexistente');
+  await page.getByLabel('Buscar por nombre o SKU', { exact: true }).fill('inexistente');
   await page.getByRole('heading', { name: 'No encontramos coincidencias' }).waitFor();
   await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
   await page.getByText('16 de 16 productos').waitFor();

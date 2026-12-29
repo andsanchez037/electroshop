@@ -15,10 +15,10 @@ export default function ProductCard({ product, purchasable = false }: { product:
       onPointerLeave={() => setSecondary(false)} onFocus={() => setSecondary(true)} onBlur={() => setSecondary(false)}>
       <ProductImage product={product} asset={(secondary ? images[1] : undefined) ?? images[0]} sizes="(min-width: 1024px) 25vw, 50vw" />
       <div className="card-body">
-        <p className="sku">{product.sku} <span>· {categories.find(category => category.id === product.category)?.name}</span></p>
+        <p className="sku">{product.sku} <span>{categories.find(category => category.id === product.category)?.name}</span></p>
         <h3>{product.name}</h3>
         <div className="price-row"><strong>{formatPrice(product.price_cents)}</strong><span>MXN</span></div>
-        <p className={`stock ${stock ? '' : 'unavailable'}`}>{commercial && reference ? 'Ficha de referencia' : stock ? 'Disponible' : 'Agotado'}{!commercial && ' · Referencia'}</p>
+        <p className={`stock ${stock ? '' : 'unavailable'}`}>{commercial && reference ? 'Ficha de referencia' : stock ? 'Disponible' : 'Agotado'}{!commercial && !purchasable && ' · Referencia'}</p>
       </div>
     </a>
     {purchasable && (!commercial || !reference) && <AddToCart product={product} compact />}

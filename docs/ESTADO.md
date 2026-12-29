@@ -1,6 +1,6 @@
 # ESTADO.md — bitácora de ejecución y revisión
 
-**Última actualización:** 2026-11-30
+**Última actualización:** 2026-12-29
 
 **Estado general:** CP-007 está publicado en `d51227e`. CP-008 a CP-011 completaron la implementación local para revisión. [Continuidad comercial](CP011_COMMERCIAL_CHECKPOINT.md) · [Historial CP-007](CP007_CHECKPOINT.md)
 
@@ -333,3 +333,16 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 
 - Edge y Supabase local validaron la carrera entre el worker y la consulta administrativa en ambos órdenes, con una sola consulta por intento, espera compartida tras 429, pago conservado y eventos sin duplicados. [Matriz](CP015_ACCEPTANCE_MATRIX.md)
 - Pasaron TypeScript, lint y tres pruebas Vitest del worker. El recorrido integrado usó paquetería simulada y la opción `--tracking-race`. Staging alojado permanece pendiente de acceso y autorización específica.
+
+### 2026-12-29 — Correcciones del catálogo autorizadas por el usuario / PASS_LOCAL
+
+- **Rama:** `claude/quirky-ramanujan-2wgd0r`. Alcance: los ocho puntos de la revisión de `/catalogo`. No inicia otro checkpoint ni cambia colores o tipografías.
+- **Búsqueda:** cada palabra se busca por separado en nombre, SKU, categoría y descripción. El buscador del encabezado filtra en vivo en `/catalogo` y sustituye al campo duplicado del panel; sin JavaScript conserva su envío normal.
+- **Filtros:** búsqueda, categoría, disponibilidad y orden se guardan en la URL (`q`, `categoria`, `disponibles`, `orden`) y se recuperan al volver. Los aplicados aparecen como etiquetas removibles.
+- **Carga y móvil:** tarjetas de espera y filtros cerrados de inicio. En las mediciones locales con Chromium, el CLS pasó de 0.47/0.30/0.19 (móvil/tablet/escritorio) a 0.02 o menos. "Filtros" y "Ordenar" comparten fila en móvil.
+- **Tarjetas:** botón "Agotado" sin existencias, textos secundarios de 13 px y aviso de referencia único en el encabezado del catálogo, que también identifica las ilustraciones.
+- **Ilustraciones:** 16 dibujos SVG propios, uno por ficha de referencia. No son fotografías ni documentan especificaciones.
+- **Rutas:** `web/src/components/{Catalog,ProductArt,ProductCard,ProductImage}.tsx`, `web/src/components/cart/CartControls.tsx`, `web/src/data/catalog.ts`, `web/src/pages/catalogo.astro`, `web/src/styles/global.css`, pruebas y smokes.
+- **Comandos:** check, lint, 187 Vitest y build PASS. Axe sin infracciones en claro y oscuro.
+- **Smoke:** `npm run smoke` no se ejecutó tal cual porque el entorno no tiene Edge. Una copia temporal con Chromium pasó completa tras añadir una espera de 150 ms antes de comprobar el foco al cerrar el carrito (`shopping-smoke.mjs:71`). Sin esa espera falla también en la versión anterior a estos cambios. `admin-local-smoke.mjs` solo actualizó un selector y no se ejecutó: requiere Supabase local.
+- **Pendiente:** repetir el smoke en Edge, prueba con lector de pantalla y fotografías reales autorizadas. A 320 px el logotipo se encima con el selector de tema; es previo y queda fuera de este alcance.

@@ -20,6 +20,7 @@ export function AddToCart({ product, compact = false }: { product: Product; comp
   const pending = useRef(false);
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
+  const soldOut = compact && stockLimit(product) <= 0;
   const remaining = stockLimit(product) - (lines.find(line => line.sku === product.sku)?.quantity ?? 0);
   async function add(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,7 +54,7 @@ export function AddToCart({ product, compact = false }: { product: Product; comp
         value={quantity} onChange={event => { setQuantity(event.target.value); setFeedback({}); }}
         disabled={!ready || remaining <= 0 || busy} aria-invalid={feedback.error ? true : undefined} aria-describedby={feedback.error ? `${id}-message` : undefined} />}
       <button className="button" disabled={!ready || remaining <= 0 || busy} type="submit"
-        aria-label={`Agregar al carrito: ${product.name}`} aria-describedby={feedback.error ? `${id}-message` : undefined}>{busy ? 'Agregando…' : compact ? 'Agregar' : 'Agregar al carrito'}</button>
+        aria-label={`${soldOut ? 'Agotado' : 'Agregar al carrito'}: ${product.name}`} aria-describedby={feedback.error ? `${id}-message` : undefined}>{busy ? 'Agregando…' : soldOut ? 'Agotado' : compact ? 'Agregar' : 'Agregar al carrito'}</button>
     </div>
     <div className="add-product-feedback" id={`${id}-message`} role="status">
       {feedback.error ?? (feedback.quantity ? `${feedback.quantity} ${feedback.quantity === 1 ? 'unidad agregada' : 'unidades agregadas'}.`

@@ -45,7 +45,9 @@ Abre http://127.0.0.1:4321. `npm.cmd` evita el bloqueo de npm.ps1 sin cambiar la
 | Ruta | Comprobar |
 | --- | --- |
 | `/` | Buscador, categorías y cuatro destacados con enlaces funcionales |
-| `/catalogo` | 16 productos de referencia, búsqueda, categoría, disponibilidad, orden y restablecimiento |
+| `/catalogo` | 16 productos de referencia, búsqueda, categoría, disponibilidad, orden, filtros aplicados y restablecimiento |
+| `/catalogo?q=placa+desarrollo` | Placa Nova: palabras separadas, en cualquier orden |
+| `/catalogo?categoria=componentes&disponibles=1&orden=price-asc` | Tres productos; al abrir uno y volver se conservan filtros y orden |
 | `/catalogo?q=es-d001` | Un resultado sin distinguir mayúsculas |
 | `/catalogo?categoria=energia` | Cuatro productos de Energía |
 | `/producto?sku=ES-D001` | Descripción, precio MXN, SKU, 8 unidades demo, cantidad |
@@ -56,7 +58,7 @@ Abre http://127.0.0.1:4321. `npm.cmd` evita el bloqueo de npm.ps1 sin cambiar la
 | `/acerca` | Alcance y límites |
 | `/no-existe` | Página 404 |
 
-Prueba a 360, 390, 768, 1024 y 1440 px. Usa Tab para saltar al contenido y Enter para buscar. En móvil, abre los filtros mediante su control. Escribe `inexistente` para ver cero resultados y limpia filtros. Recarga una ficha para comprobar el SKU. Los filtros se inicializan desde la URL de entrada.
+Prueba a 360, 390, 768, 1024 y 1440 px. Usa Tab para saltar al contenido y Enter para buscar. En móvil, abre los filtros mediante su control. Escribe `inexistente` para ver cero resultados y limpia filtros. Recarga una ficha para comprobar el SKU. Los filtros y el orden se guardan en la URL. En `/catalogo`, el buscador del encabezado filtra mientras escribes.
 
 ## Calidad y evidencia
 
@@ -89,7 +91,7 @@ Resultados auténticos e incidencias: [docs/ESTADO.md](docs/ESTADO.md). Las prue
 - `web/scripts/smoke.mjs`: navegador y evidencia reproducible.
 - `web/*config*`, `web/package.json`, `web/package-lock.json`: configuración y dependencias reproducibles. Testing Library, jsdom, axe y Playwright Core se usan solo para verificación.
 
-En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega el flujo funcional descrito abajo. Se conservan el wordmark temporal y las ilustraciones SVG propias por categoría.
+En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega el flujo funcional descrito abajo. Se conservan el wordmark temporal y las ilustraciones SVG propias. Las 16 fichas de referencia tienen un dibujo cada una; los demás SKU sin fotografía usan el de su categoría (`ProductArt.tsx`).
 
 La ficha estática genérica resuelve el SKU al hidratar: requiere JavaScript y ofrece aviso si está desactivado. Actualiza el título en navegador; metadatos sociales genéricos, sin URL canónica hasta disponer de dominio autorizado. Catálogo con carga, vacío y error/reintento sin retrasos artificiales.
 
