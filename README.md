@@ -157,6 +157,10 @@ El sitio no cobra, no aparta inventario y no registra estos pedidos en administr
 
 Para probarlo desde `web`, agrega `PUBLIC_ORDERS_WHATSAPP` a `.env`, ejecuta `npm.cmd run dev`, agrega un producto y continúa con el pedido. Los builds locales sin la variable y el smoke conservan el recorrido DEMO.
 
+### Registro y aviso por Telegram
+
+Con Telegram configurado, el checkout también pide teléfono, registra el pedido en Supabase y avisa al titular. Está apagado hasta completar la [guía de activación](docs/PEDIDOS_TELEGRAM_SETUP.md).
+
 ## CP-006 — aceptación y reproducción local
 
 Netlify publicó `main` en `b3d2ded` en 12 segundos y mantiene la publicación automática habilitada, según la evidencia presentada para el cierre. El usuario confirmó el funcionamiento en producción del catálogo, las fichas, el carrito, el checkout DEMO y el acceso de administrador. Para la revisión de demo, abre el sitio, recarga una ficha por SKU, agrega un producto, revisa el carrito y completa el checkout con datos ficticios. El ingreso a `/admin` requiere una cuenta autorizada. [Sitio publicado](https://electroshopmzt.netlify.app/) · [Evidencia y límites de verificación](docs/CP006_CHECKPOINT.md)

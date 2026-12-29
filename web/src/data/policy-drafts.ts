@@ -4,7 +4,7 @@ const page = (...sections: [string, string][]): PolicyDocument => ({ version: 'b
 export const drafts: Record<PolicyName, PolicyDocument> = {
   privacidad: page(
     ['Datos del pedido', 'Para operar una compra se prevé tratar el nombre, correo, teléfono y, para entregas a domicilio, la dirección. La plataforma de pago verifica el resultado de la transacción y Electro Shop conserva la referencia y el estado de la operación.'],
-    ['Finalidades y proveedores', 'Se prevé usar los datos para verificar el pago, tramitar el pedido, asignar inventario, entregar el paquete, dar seguimiento y atender aclaraciones. Identifica en la versión aprobada los proveedores, transferencias y finalidades adicionales aplicables.'],
+    ['Finalidades y proveedores', 'Se prevé usar los datos para verificar el pago, tramitar el pedido, asignar inventario, entregar el paquete, dar seguimiento y atender aclaraciones. En los pedidos por chat se guardan nombre, teléfono, código postal y ciudad, y el aviso interno se envía al titular por Telegram. La conversación continúa en WhatsApp. Identifica en la versión aprobada los proveedores, transferencias y finalidades adicionales aplicables.'],
     ['Derechos ARCO y revocación', 'La versión final indicará el responsable, su domicilio, el contacto para ejercer acceso, rectificación, cancelación u oposición y el procedimiento para acreditar la solicitud. También deberá indicar cómo se notifican los cambios al aviso.'],
     ['Conservación y seguridad', 'El operador debe confirmar los plazos por finalidad y las obligaciones de conservación. Las actualizaciones por WhatsApp requieren una opción separada por pedido. El proyecto no incluye publicidad dirigida.']),
   terminos: page(
