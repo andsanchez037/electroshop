@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { categories, filterProducts, type Product } from '../data/catalog';
 import { productTypes, type ProductTypeId } from '../data/catalog-extra.ts';
 import { useFavorites } from '../data/favorites';
-import { loadStoreProducts } from '../data/checkout-client';
+import { loadBrowseProducts } from '../data/checkout-client';
 import ProductCard from './ProductCard';
 
 const pageSize = 24;
@@ -16,7 +16,7 @@ const comparators = {
 type SortOrder = keyof typeof comparators;
 const pesos = (value: string | null) => value && /^\d{1,7}$/.test(value) ? String(Number(value)) : '';
 
-export default function Catalog({ loader = loadStoreProducts }: { loader?: () => Promise<readonly Product[]> }) {
+export default function Catalog({ loader = loadBrowseProducts }: { loader?: () => Promise<readonly Product[]> }) {
   const [items, setItems] = useState<readonly Product[]>([]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');

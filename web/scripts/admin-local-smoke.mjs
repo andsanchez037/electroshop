@@ -204,6 +204,7 @@ try {
   expectedFailure = true; await page.reload(); await page.getByRole('heading', { name: 'Iniciar sesión', exact: true }).waitFor(); expectedFailure = false;
   phase = 'public catalog count';
   await publicPage.goto('http://127.0.0.1:4323/catalogo');
+  await publicPage.reload(); // Recargar omite la caché de cinco minutos.
   await publicPage.getByText('420 de 420 productos', { exact: true }).waitFor();
   phase = 'public search';
   await publicPage.getByLabel('Buscar por nombre o SKU', { exact: true }).fill('ES-D001');

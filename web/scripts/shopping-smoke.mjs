@@ -138,7 +138,7 @@ export async function exerciseShopping(browser, site, supabase, evidence, dark =
       delete saved['electroshop-recent'];
       const settings = dark ? {'electroshop-theme':'dark'} : {};
       assert.deepEqual(saved, {...settings, [cartKey]: JSON.stringify({ version: 1, lines: [{ sku, quantity: 8 }] }) });
-      assert.equal(await page.evaluate(() => globalThis.sessionStorage.length), 0);
+      assert.deepEqual(await page.evaluate(() => Object.keys(globalThis.sessionStorage).filter(key => key !== 'electroshop-catalog')), []);
       await button('Revisar datos').click();
       await page.getByText(width === 360 ? /Total revisado: \$2,091\.00 MXN/ : /Total revisado: \$1,992\.00 MXN/).waitFor();
       await button('Confirmar simulación').click();
@@ -147,7 +147,7 @@ export async function exerciseShopping(browser, site, supabase, evidence, dark =
       await page.getByText('DEMO: no se procesó ninguna compra, pago ni pedido real.', { exact: true }).waitFor();
       assert.equal(await page.getByText(/persona@example\.test/).count(), 0);
       assert.deepEqual(await page.evaluate(() => Object.fromEntries(Object.entries(globalThis.localStorage))),{...settings,'electroshop-recent':history});
-      assert.equal(await page.evaluate(() => globalThis.sessionStorage.length),0);
+      assert.deepEqual(await page.evaluate(() => Object.keys(globalThis.sessionStorage).filter(key => key !== 'electroshop-catalog')), []);
       await accessibility();
       await page.reload();
       await heading('Tu carrito está vacío').waitFor();

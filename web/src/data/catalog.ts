@@ -75,3 +75,8 @@ export async function loadProducts(): Promise<readonly Product[]> {
   const { loadCatalogProducts } = await import('./catalog-source');
   return loadCatalogProducts();
 }
+/** Para navegar: admite datos de hasta cinco minutos. Carrito y checkout usan loadProducts. */
+export async function loadCachedProducts(): Promise<readonly Product[]> {
+  const { loadCatalogProducts } = await import('./catalog-source');
+  return loadCatalogProducts({ cached: true });
+}

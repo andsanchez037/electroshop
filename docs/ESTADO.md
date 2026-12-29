@@ -365,3 +365,10 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Fuera de alcance:** cuentas de cliente, facturas, promociones y más vendidos requieren backend, datos reales o decisiones comerciales; WhatsApp requiere un número autorizado.
 - **Comandos:** check, lint, 196 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Axe sin infracciones en las vistas nuevas.
 - **No ejecutado:** pgTAP, migraciones y smoke administrativo; requieren Docker y Supabase locales. Sus conteos pasaron a 420. El seed regenerado **no se aplicó** a ninguna base.
+
+### 2026-12-29 — Caché breve del catálogo y orden en Supabase / PASS_LOCAL
+
+- **Caché:** `web/src/data/catalog-cache.ts` guarda el catálogo público hasta cinco minutos en `sessionStorage`, por pestaña. La usan portada, catálogo, ficha y sugerencias. Carrito y checkout consultan siempre; las existencias comerciales no se guardan. Recargar o salir del panel obliga a consultar de nuevo, y los datos guardados se validan igual que una respuesta.
+- **Orden:** en modo `supabase`, primero los productos propios y después las fichas de referencia en su orden editorial; antes era por SKU.
+- **Comandos:** check, lint, 198 Vitest y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Modo `supabase` comprobado en Chromium con respuestas simuladas, sin tocar la base remota.
+- **No ejecutado:** smoke administrativo y pruebas de base de datos; requieren Docker y Supabase locales. `admin-local-smoke.mjs` ahora recarga antes de contar.

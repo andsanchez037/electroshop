@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { categories, normalize, formatPrice, stockLimit, type Product } from '../data/catalog';
-import { loadStoreProducts } from '../data/checkout-client';
+import { loadBrowseProducts } from '../data/checkout-client';
 import ProductGallery from './ProductGallery';
 import ProductCard from './ProductCard';
 import { useRecent } from '../data/recent';
@@ -8,7 +8,7 @@ import FavoriteButton from './FavoriteButton';
 import { productType } from '../data/catalog-extra.ts';
 import { AddToCart } from './cart/CartControls';
 
-export default function ProductDetail({ loader = loadStoreProducts }: { loader?: () => Promise<readonly Product[]> }) {
+export default function ProductDetail({ loader = loadBrowseProducts }: { loader?: () => Promise<readonly Product[]> }) {
   const [items, setItems] = useState<readonly Product[]>();
   const [product, setProduct] = useState<Product>();
   const [error, setError] = useState(false);

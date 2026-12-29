@@ -1,13 +1,19 @@
 import { categories, products, type Product, type CategoryId } from './catalog';
 import { assertPublicEnvironment } from '../../scripts/public-env.mjs';
 import { parseMedia, parseSpecifications } from './commercial';
+import { readCatalogCache, writeCatalogCache } from './catalog-cache';
 
 export interface CatalogEnvironment {
   mode?: string;
   url?: string;
   publishableKey?: string;
 }
-export interface CatalogSource { loadProducts(): Promise<readonly Product[]> }
+export interface CatalogSource { loadProducts(options?: { cached?: boolean }): Promise<readonly Product[]> }
+
+// Productos propios primero; después las fichas de referencia en su orden editorial, no por SKU.
+const referenceOrder = new Map(products.map((product, index) => [product.sku, index]));
+const position = (product: Product) => referenceOrder.get(product.sku) ?? -1;
+const editorialOrder = (items: Product[]) => items.sort((a, b) => position(a) - position(b));
 
 const invalidData = () => new Error('El catálogo recibió datos no válidos.');
 function parseProduct(value: unknown): Product {
@@ -48,8 +54,16 @@ export function createCatalogSource(env: CatalogEnvironment, request: typeof fet
     throw new Error('Configura únicamente una publishable key de Supabase.');
   }
   const key = env.publishableKey;
-  return { async loadProducts() {
+  return { async loadProducts({ cached = false } = {}) {
+    if (cached) {
+      // Lo guardado pasa por la misma validación que una respuesta; si algo no cuadra, se consulta de nuevo.
+      try {
+        const rows = readCatalogCache(base.origin);
+        if (rows) return editorialOrder(rows.map(parseProduct));
+      } catch { /* Se consulta de nuevo. */ }
+    }
     const result: Product[] = [];
+    const rows: unknown[] = [];
     // Paginación explícita: no truncar silenciosamente el catálogo al límite de PostgREST.
     const pageSize = 500;
     for (let offset = 0; ;) {
@@ -76,17 +90,19 @@ export function createCatalogSource(env: CatalogEnvironment, request: typeof fet
       const total = Number(totalText);
       if (!Number.isSafeInteger(total) || total < 0 || page.length > pageSize || offset + page.length > total) throw invalidData();
       result.push(...page);
+      rows.push(...body);
       offset += page.length;
       if (offset >= total) break;
       if (!page.length) throw invalidData();
     }
     if (new Set(result.map(product => product.sku)).size !== result.length) throw invalidData();
-    return result;
+    writeCatalogCache(base.origin, rows);
+    return editorialOrder(result);
   } };
 }
 
-export async function loadCatalogProducts(): Promise<readonly Product[]> {
+export async function loadCatalogProducts(options?: { cached?: boolean }): Promise<readonly Product[]> {
   return createCatalogSource({ mode: import.meta.env.PUBLIC_CATALOG_MODE,
     url: import.meta.env.PUBLIC_SUPABASE_URL,
-    publishableKey: import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY }).loadProducts();
+    publishableKey: import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY }).loadProducts(options);
 }

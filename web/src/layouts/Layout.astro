@@ -120,12 +120,12 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
       </div>
     </footer>
     <script>
-      import { loadProducts } from '../data/catalog';
+      import { loadCachedProducts } from '../data/catalog';
       // Las sugerencias se cargan al usar el buscador; si fallan, la búsqueda normal sigue disponible.
       const field = document.querySelector<HTMLInputElement>('#site-search');
       const list = document.querySelector('#search-suggestions');
       field?.addEventListener('focus', () => {
-        loadProducts().then(products => list?.replaceChildren(...products.map(product => new Option('', product.name)))).catch(() => undefined);
+        loadCachedProducts().then(products => list?.replaceChildren(...products.map(product => new Option('', product.name)))).catch(() => undefined);
       }, { once: true });
     </script>
   </body>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { categories, loadProducts, type Product } from '../data/catalog';
+import { categories, loadCachedProducts, type Product } from '../data/catalog';
 import ProductCard from './ProductCard';
 
 export default function FeaturedProducts() {
@@ -9,7 +9,7 @@ export default function FeaturedProducts() {
 
   useEffect(() => {
     let active = true;
-    loadProducts().then(products => { if (active) setItems(products); })
+    loadCachedProducts().then(products => { if (active) setItems(products); })
       .catch(() => { if (active) setError(true); });
     return () => { active = false; };
   }, [attempt]);

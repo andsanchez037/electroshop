@@ -89,6 +89,7 @@ Resultados auténticos e incidencias: [docs/ESTADO.md](docs/ESTADO.md). Las prue
 - `web/src/layouts/Layout.astro`: HTML en español, metadatos, header con buscador GET, navegación, skip link y footer.
 - `web/src/components/`: catálogo/detalle React hidratados, tarjetas e ilustraciones reutilizables; destacados del inicio renderizados estáticamente.
 - `web/src/data/catalog.ts`, `catalog-extra.ts` y `catalog-series.ts`: contrato tipado, 420 productos, cuatro categorías, 20 tipos, precios enteros en centavos y adaptador local pequeño `loadProducts`.
+- `web/src/data/catalog-cache.ts`: en modo `supabase`, la portada, el catálogo, la ficha y las sugerencias reutilizan el catálogo hasta cinco minutos en la misma pestaña (`sessionStorage`). Carrito y checkout siempre consultan de nuevo; recargar la página o salir del panel también. Los productos propios aparecen antes que las fichas de referencia.
 - `web/src/styles/global.css`: Tailwind compilado mediante Vite y estilos originales responsive; sin CDN, fuentes ni imágenes remotas.
 - `web/scripts/smoke.mjs`: navegador y evidencia reproducible.
 - `web/*config*`, `web/package.json`, `web/package-lock.json`: configuración y dependencias reproducibles. Testing Library, jsdom, axe y Playwright Core se usan solo para verificación.
