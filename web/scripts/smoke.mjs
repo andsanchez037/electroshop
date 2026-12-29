@@ -87,7 +87,7 @@ try {
   assert.equal(await page.locator(':focus').textContent(), 'Saltar al contenido');
   await page.keyboard.press('Enter');
   assert.equal(await page.locator(':focus').getAttribute('id'), 'contenido');
-  await page.getByRole('searchbox').fill('es-d001');
+  await page.getByRole('combobox', { name: 'Buscar por nombre o SKU' }).fill('es-d001');
   await page.getByRole('button', { name: 'Buscar en el catálogo' }).click();
   await page.getByText(productCount('es-d001')).waitFor();
   await page.getByLabel('Buscar por nombre o SKU', { exact: true }).fill('ES-C');

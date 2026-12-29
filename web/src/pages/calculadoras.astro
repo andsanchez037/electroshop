@@ -1,0 +1,11 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Calculators from '../components/Calculators';
+---
+<Layout title="Calculadoras" description="Calcula la resistencia para un LED y lee el código de colores de una resistencia.">
+  <div class="container section">
+    <h1 class="page-title">Calculadoras</h1><p class="page-intro">Resuelve el valor que necesitas y encuéntralo en el catálogo.</p>
+    <noscript><p class="notice">Activa JavaScript para usar las calculadoras.</p></noscript>
+    <Calculators client:load />
+  </div>
+</Layout>

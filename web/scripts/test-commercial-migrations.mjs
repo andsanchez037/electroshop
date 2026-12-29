@@ -202,7 +202,7 @@ for (const mode of ['fresh', 'upgrade']) {
     }
     if (mode === 'fresh') {
       sql(db, seed, 'Reference catalog');
-      assert.equal(sql(db, 'select count(*) from public.products; select count(*) from public.categories;', 'Verify catalog seed'), '80\n4');
+      assert.equal(sql(db, 'select count(*) from public.products; select count(*) from public.categories;', 'Verify catalog seed'), '420\n4');
       for (const [file, count] of [['catalog_rls',53],['admin_access',16],['commercial_catalog',27],['commercial_orders',37],
         ['checkout_pro',28],['commercial_admin',44],['commercial_corrections',72]]) {
         const tests = new URL('../../supabase/tests/database/' + file + '.test.sql', import.meta.url);

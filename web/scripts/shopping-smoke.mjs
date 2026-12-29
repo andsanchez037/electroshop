@@ -132,6 +132,10 @@ export async function exerciseShopping(browser, site, supabase, evidence, dark =
       }
       await accessibility();
       const saved = await page.evaluate(() => Object.fromEntries(Object.entries(globalThis.localStorage)));
+      // El historial solo contiene SKU de fichas abiertas; nunca datos de entrega.
+      assert.deepEqual(JSON.parse(saved['electroshop-recent']), [sku]);
+      const history = saved['electroshop-recent'];
+      delete saved['electroshop-recent'];
       const settings = dark ? {'electroshop-theme':'dark'} : {};
       assert.deepEqual(saved, {...settings, [cartKey]: JSON.stringify({ version: 1, lines: [{ sku, quantity: 8 }] }) });
       assert.equal(await page.evaluate(() => globalThis.sessionStorage.length), 0);
@@ -142,7 +146,7 @@ export async function exerciseShopping(browser, site, supabase, evidence, dark =
       assert.equal(await page.getByText(/^DEMO-[A-F0-9-]{36}$/).count(), 1);
       await page.getByText('DEMO: no se procesó ninguna compra, pago ni pedido real.', { exact: true }).waitFor();
       assert.equal(await page.getByText(/persona@example\.test/).count(), 0);
-      assert.deepEqual(await page.evaluate(() => Object.fromEntries(Object.entries(globalThis.localStorage))),settings);
+      assert.deepEqual(await page.evaluate(() => Object.fromEntries(Object.entries(globalThis.localStorage))),{...settings,'electroshop-recent':history});
       assert.equal(await page.evaluate(() => globalThis.sessionStorage.length),0);
       await accessibility();
       await page.reload();

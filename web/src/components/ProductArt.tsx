@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { CategoryId } from '../data/catalog';
-import { extraDrawings } from './product-drawings';
+import { extraDrawings, seriesDrawing } from './product-drawings';
 
 const line = { stroke: 'currentColor', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 const dark = '#23282a';
@@ -129,10 +129,10 @@ const categoryDrawings: Readonly<Record<CategoryId, ReactNode>> = {
 
 /** Ilustración original y decorativa; no es una fotografía ni documenta el producto. */
 export default function ProductArt({ category, sku }: { category: CategoryId; sku?: string }) {
-  const drawing = sku && Object.hasOwn(drawings, sku) ? drawings[sku] : undefined;
+  const drawing = sku && Object.hasOwn(drawings, sku) ? drawings[sku] : sku && seriesDrawing(sku);
   return <div className={`product-art art-${category}`} aria-hidden="true">
     <svg viewBox="0 0 240 160" fill="none">
-      {drawing ?? <><path d="M20 120H75V40H175V105H220M20 60H48V140H195V25" stroke="currentColor" opacity=".15" />{categoryDrawings[category]}</>}
+      {drawing || <><path d="M20 120H75V40H175V105H220M20 60H48V140H195V25" stroke="currentColor" opacity=".15" />{categoryDrawings[category]}</>}
     </svg>
   </div>;
 }

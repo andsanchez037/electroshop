@@ -45,12 +45,13 @@ Abre http://127.0.0.1:4321. `npm.cmd` evita el bloqueo de npm.ps1 sin cambiar la
 | Ruta | Comprobar |
 | --- | --- |
 | `/` | Buscador, categorías y cuatro destacados con enlaces funcionales |
-| `/catalogo` | 80 productos de referencia, búsqueda, categoría, tipo, precio, favoritos, vista de lista, disponibilidad, orden, filtros aplicados y restablecimiento |
+| `/catalogo` | 420 productos de referencia, búsqueda, categoría, tipo, precio, favoritos, vista de lista, disponibilidad, orden, filtros aplicados y restablecimiento |
 | `/catalogo?q=placa+desarrollo` | Placas, con Nova al inicio: palabras separadas, en cualquier orden |
-| `/catalogo?tipo=sensores&vista=lista` | Siete sensores en vista de lista |
-| `/catalogo?categoria=componentes&disponibles=1&orden=price-asc` | 18 productos; al abrir uno y volver se conservan filtros y orden |
+| `/catalogo?tipo=sensores&vista=lista` | 30 sensores en vista de lista |
+| `/calculadoras` | Resistencia para un LED y código de colores, con enlace a la ficha del valor |
+| `/catalogo?categoria=componentes&disponibles=1&orden=price-asc` | 198 productos; al abrir uno y volver se conservan filtros y orden |
 | `/catalogo?q=es-d001` | Un resultado sin distinguir mayúsculas |
-| `/catalogo?categoria=energia` | 20 productos de Energía |
+| `/catalogo?categoria=energia` | 55 productos de Energía |
 | `/producto?sku=ES-D001` | Descripción, precio MXN, SKU, 8 unidades demo, cantidad |
 | `/producto?sku=ES-C003` | Sin stock demo, cantidad deshabilitada |
 | `/producto?sku=INVALIDO` | Producto no encontrado y enlace para volver |
@@ -87,12 +88,12 @@ Resultados auténticos e incidencias: [docs/ESTADO.md](docs/ESTADO.md). Las prue
 - `web/src/pages/`: Astro estático; inicio, catálogo, producto por query SKU, acerca y 404.
 - `web/src/layouts/Layout.astro`: HTML en español, metadatos, header con buscador GET, navegación, skip link y footer.
 - `web/src/components/`: catálogo/detalle React hidratados, tarjetas e ilustraciones reutilizables; destacados del inicio renderizados estáticamente.
-- `web/src/data/catalog.ts` y `catalog-extra.ts`: contrato tipado, 80 productos, cuatro categorías, 17 tipos, precios enteros en centavos y adaptador local pequeño `loadProducts`.
+- `web/src/data/catalog.ts`, `catalog-extra.ts` y `catalog-series.ts`: contrato tipado, 420 productos, cuatro categorías, 20 tipos, precios enteros en centavos y adaptador local pequeño `loadProducts`.
 - `web/src/styles/global.css`: Tailwind compilado mediante Vite y estilos originales responsive; sin CDN, fuentes ni imágenes remotas.
 - `web/scripts/smoke.mjs`: navegador y evidencia reproducible.
 - `web/*config*`, `web/package.json`, `web/package-lock.json`: configuración y dependencias reproducibles. Testing Library, jsdom, axe y Playwright Core se usan solo para verificación.
 
-En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega el flujo funcional descrito abajo. Se conservan el wordmark temporal y las ilustraciones SVG propias. Las 80 fichas de referencia tienen un dibujo cada una; los demás SKU sin fotografía usan el de su categoría (`ProductArt.tsx` y `product-drawings.tsx`).
+En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega el flujo funcional descrito abajo. Se conservan el wordmark temporal y las ilustraciones SVG propias. Las 420 fichas de referencia tienen un dibujo cada una; en las series, el dibujo es genérico por familia y muestra el valor o modelo; los demás SKU sin fotografía usan el de su categoría (`ProductArt.tsx` y `product-drawings.tsx`).
 
 La ficha estática genérica resuelve el SKU al hidratar: requiere JavaScript y ofrece aviso si está desactivado. Actualiza el título en navegador; metadatos sociales genéricos, sin URL canónica hasta disponer de dominio autorizado. Catálogo con carga, vacío y error/reintento sin retrasos artificiales.
 

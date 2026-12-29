@@ -347,7 +347,7 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Smoke:** `npm run smoke` no se ejecutó tal cual porque el entorno no tiene Edge. Una copia temporal con Chromium pasó completa tras añadir una espera de 150 ms antes de comprobar el foco al cerrar el carrito (`shopping-smoke.mjs:71`). Sin esa espera falla también en la versión anterior a estos cambios. `admin-local-smoke.mjs` solo actualizó un selector y no se ejecutó: requiere Supabase local.
 - **Pendiente:** repetir el smoke en Edge, prueba con lector de pantalla y fotografías reales autorizadas. A 320 px el logotipo se encima con el selector de tema; es previo y queda fuera de este alcance.
 
-### 2026-12-29 — Ampliación del catálogo autorizada por el usuario / PASS_LOCAL · BLOCKED_EXTERNAL para leer la tienda de referencia
+### 2026-12-29 — Ampliación del catálogo autorizada por el usuario / PASS_LOCAL
 
 - **Alcance:** 64 productos de referencia nuevos (80 en total; los 16 originales no cambian), 17 tipos de producto y funciones de catálogo y carrito. Rama `claude/quirky-ramanujan-2wgd0r`.
 - **Fuente:** la red del entorno bloquea `dipmecatronica.com`, así que no se extrajo nada del sitio. Se usó el análisis de `docs/grill_original.md` y la lista de categorías que muestra un buscador público. Textos, precios, existencias e ilustraciones son propios y de referencia, conforme a `PROJECT.md`.
@@ -355,3 +355,13 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Datos:** el tipo se resuelve por SKU en `web/src/data/catalog-extra.ts`; no hay migración. `supabase/seed.sql` se regeneró y **no se aplicó** a ninguna base. Con `PUBLIC_CATALOG_MODE=supabase`, los productos nuevos aparecen solo después de aplicar el seed.
 - **Comandos:** check, lint, 193 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms descrita en la entrada anterior. Axe sin infracciones en catálogo, ficha y carrito.
 - **No ejecutado:** pgTAP, migraciones y smoke administrativo; requieren Docker y Supabase locales. Solo se actualizaron sus conteos de 16 a 80.
+
+### 2026-12-29 — Segunda ampliación tras leer la tienda de referencia / PASS_LOCAL · BLOCKED_EXTERNAL para base de datos
+
+- **Lectura del sitio:** el usuario autorizó el acceso de red. `robots.txt` permite las páginas públicas y excluye `/erp/`, `/api/` y `/privado/`, que no se consultaron. Se leyeron la portada, el sitemap (1,527 direcciones de producto), la página de guías y una ficha, solo para identificar familias y funciones. No se copiaron textos, precios, imágenes, código ni su base de datos.
+- **Productos:** 340 fichas de referencia nuevas, 420 en total y 20 tipos. Siguen series normalizadas (E12, 74HC, 78xx) y modelos comunes, con SKU, textos, precios, existencias e ilustraciones propios. Rutas: `web/src/data/catalog-series.ts` y `web/src/components/product-drawings.tsx`.
+- **Funciones:** `/calculadoras` (resistencia para LED y código de colores), sugerencias en el buscador y vistos recientemente con botón para borrar. El historial guarda hasta nueve SKU en `electroshop-recent`, solo en el navegador; `shopping-smoke.mjs` ahora verifica que contenga únicamente SKU.
+- **Corrección:** a 320 px el selector de tema ya no tapa el logotipo.
+- **Fuera de alcance:** cuentas de cliente, facturas, promociones y más vendidos requieren backend, datos reales o decisiones comerciales; WhatsApp requiere un número autorizado.
+- **Comandos:** check, lint, 196 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Axe sin infracciones en las vistas nuevas.
+- **No ejecutado:** pgTAP, migraciones y smoke administrativo; requieren Docker y Supabase locales. Sus conteos pasaron a 420. El seed regenerado **no se aplicó** a ninguna base.

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { seriesDrawings } from '../data/catalog-series.ts';
+import { resistorBands } from '../data/resistors.ts';
 
 const dark = '#23282a', metal = '#a9b0ab', steel = '#7d8681', gold = '#d8c07a', red = '#a8362b', blue = '#2f5b94', green = '#2f5d50',
   amber = '#c98a3c', violet = '#7a5cc7', pale = '#fafaf7', lcd = '#c9d2bd';
@@ -96,3 +98,51 @@ export const extraDrawings: Readonly<Record<string, ReactNode>> = {
   'ES-E019': [[30, red], [55, dark], [80, green], [105, amber], [130, blue]].map(([y, color]) => caiman(y as number, color as string)),
   'ES-E020': cells(4),
 };
+
+const tag = (label: string, y = 151) => text(label, 120, y, 13, dark);
+/** Dibujos paramétricos para las series normalizadas. */
+const shapes: Readonly<Record<string, (label: string, color: string, count: number) => ReactNode>> = {
+  resistor: (label, _color, ohms) => <><path d="M24 72h192" stroke={metal} strokeWidth="6" /><rect x="64" y="46" width="112" height="52" rx="20" fill="#c9b48c" />
+    {resistorBands(ohms).map((band, n) => <rect key={n} x={[82, 101, 120, 150][n]} y="46" width="10" height="52" fill={band.hex} />)}{tag(label.replace('R', ' Ω').replace(/(K|M)(\d?)$/, (_match, unit: string, digit: string) => `${digit ? `.${digit}` : ''} ${unit === 'K' ? 'k' : 'M'}Ω`), 136)}</>,
+  canister: label => <>{legs(118, [106, 134])}<rect x="80" y="14" width="80" height="108" rx="8" fill={dark} /><path d="M148 24v90" stroke={metal} strokeWidth="9" />{text(label, 112, 66, 21)}{text('µF', 112, 88, 15)}</>,
+  disc: label => <>{legs(86, [104, 136])}<circle cx="120" cy="60" r="44" fill={amber} />{text(label, 120, 68, 23, dark)}</>,
+  film: label => <>{legs(100, [84, 156])}<rect x="66" y="30" width="108" height="76" rx="10" fill={green} />{text(label, 120, 76, 24)}</>,
+  pot: label => <>{legs(108, [98, 120, 142])}<circle cx="120" cy="70" r="46" fill={green} /><circle cx="120" cy="54" r="19" fill={metal} /><path d="M120 54V38" stroke={dark} strokeWidth="4" />{text(label, 120, 100, 17)}</>,
+  trimmer: label => <>{legs(104, [92, 120, 148])}<rect x="58" y="42" width="124" height="66" rx="4" fill={blue} /><rect x="152" y="30" width="20" height="14" fill={gold} /><path d="M162 30v8" stroke={dark} strokeWidth="3" />{text(label, 120, 82, 21)}</>,
+  led: (label, color) => <><g stroke={dark} strokeOpacity=".25">{led(120, color, 1.05)}</g>{text(label, 178, 60, 13, dark)}</>,
+  pilot: (label, color) => <><circle cx="120" cy="74" r="56" fill={metal} /><circle cx="120" cy="74" r="44" fill={color} stroke={dark} strokeWidth="3" />{text(label, 120, 80, label.length > 4 ? 16 : 21, color === dark ? pale : dark)}</>,
+  strip: (label, color) => <><path d="M20 80h200" stroke={gold} strokeWidth="46" />{range(5).map(n => <rect key={n} x={30 + n * 40} y="68" width="24" height="24" rx="3" fill={color} stroke={dark} />)}{tag(label, 128)}</>,
+  to92: label => <>{legs(92, [98, 120, 142])}<path d="M78 98V60a42 42 0 0 1 84 0v38Z" fill={dark} />{text(label, 120, 76, 16)}</>,
+  to220: label => to220(label),
+  diode: (label, color) => <><path d="M24 70h192" stroke={metal} strokeWidth="6" /><rect x="70" y="46" width="100" height="48" rx="5" fill={color} /><path d="M154 46v48" stroke={color === dark ? metal : dark} strokeWidth="10" />{tag(label, 130)}</>,
+  dip: (label, _color, pins) => { const width = Math.max(pins * 15, 100); return <>{range(pins).map(n => <path key={n} d={`M${120 + (n - (pins - 1) / 2) * (width / pins)} 34v92`} stroke={metal} strokeWidth="6" />)}<rect x={120 - width / 2} y="46" width={width} height="68" rx="4" fill={dark} /><circle cx={120 - width / 2 + 10} cy="104" r="4" fill={metal} />{text(label, 120, 85, label.length > 8 ? 14 : 17)}</>; },
+  crystal: label => <>{legs(100, [98, 142])}<rect x="66" y="36" width="108" height="68" rx="30" fill={metal} stroke={steel} strokeWidth="3" />{text(label, 120, 77, 20, dark)}</>,
+  fuse: label => <><rect x="44" y="52" width="152" height="40" rx="4" fill="#dce8ec" stroke={steel} strokeWidth="2" /><path d="M66 72h108" stroke={steel} strokeWidth="3" /><path d="M36 50h34v44H36ZM170 50h34v44h-34Z" fill={metal} />{tag(label, 128)}</>,
+  relay: label => <>{legs(116, [72, 96, 144, 168])}<rect x="54" y="28" width="132" height="92" rx="6" fill={blue} />{text(label, 120, 82, 24)}</>,
+  heatsink: () => <><rect x="58" y="112" width="124" height="18" fill={steel} />{range(7).map(n => <rect key={n} x={58 + n * 19} y="28" width="10" height="88" fill={steel} />)}</>,
+  socket: (label, color, pins) => { const columns = Math.min(pins / 2, 14); const width = columns * 13 + 12; return <><rect x={120 - width / 2} y="36" width={width} height="78" rx="4" fill={color} />{range(columns).map(n => <g key={n} fill={gold}><rect x={120 - width / 2 + 9 + n * 13} y="42" width="7" height="13" /><rect x={120 - width / 2 + 9 + n * 13} y="95" width="7" height="13" /></g>)}{tag(label, 142)}</>; },
+  header: (_label, _color, rowsCount) => <><rect x="20" y={70 - rowsCount * 13} width="200" height={rowsCount * 26 + 8} rx="3" fill={dark} />{range(rowsCount).flatMap(row => range(14).map(n => <rect key={`${row}-${n}`} x={26 + n * 14} y={81 - rowsCount * 13 + row * 26} width="7" height="12" fill={rowsCount > 1 ? gold : metal} />))}</>,
+  terminal: (label, color, ways) => <><rect x={120 - ways * 21} y="38" width={ways * 42} height="78" rx="4" fill={color} stroke={dark} strokeOpacity=".3" />{range(ways).map(n => <g key={n}><circle cx={141 - ways * 21 + n * 42} cy="62" r="12" fill={metal} /><path d={`M${133 - ways * 21 + n * 42} 62h16`} stroke={dark} strokeWidth="3" /><rect x={130 - ways * 21 + n * 42} y="86" width="22" height="20" fill={dark} /></g>)}{label && tag(label, 142)}</>,
+  plug: (label, color) => <><rect x="106" y="58" width="78" height="32" rx="5" fill={color} /><path d="M184 74h34" stroke={color} strokeWidth="9" /><path d="M36 74h72" stroke={metal} strokeWidth="17" />{tag(label, 128)}</>,
+  bag: label => <><path d="M70 22h100v116H70Z" fill="#dce8ec" stroke={steel} strokeWidth="2" /><path d="M70 22h100v26H70Z" fill={blue} />{range(9).map(n => <circle key={n} cx={90 + (n % 3) * 30} cy={64 + Math.floor(n / 3) * 16} r="5" fill={steel} />)}{text(label, 120, 128, 14, dark)}</>,
+  board: (label, color) => board(label, color, <>{usb(44)}{square(94, 54, 38, steel)}{square(150, 60, 24, color === dark ? steel : dark)}</>, 164),
+  module: (label, color) => <><path d="M92 116v32M111 116v32M130 116v32M149 116v32" stroke={gold} strokeWidth="5" /><rect x="54" y="22" width="132" height="98" rx="6" fill={color} /><circle cx="66" cy="34" r="5" fill="#eeefec" /><circle cx="174" cy="34" r="5" fill="#eeefec" />{square(98, 38, 44)}<path d="M66 60h22m64 0h22M66 72h22m64 0h22" stroke={metal} strokeWidth="5" />{text(label, 120, 107, label.length > 9 ? 13 : 16)}</>,
+  screen: (label, color) => <><rect x="38" y="26" width="164" height="104" rx="6" fill={blue} /><rect x="50" y="42" width="140" height="72" rx="3" fill={dark} />{text(label, 120, 89, 28, color)}</>,
+  servo: label => <><path d="M34 70h172" stroke={dark} strokeWidth="14" /><rect x="58" y="50" width="124" height="82" rx="6" fill={dark} /><circle cx="150" cy="40" r="14" fill={metal} /><path d="m150 40-60-18" stroke={pale} strokeWidth="13" strokeLinecap="round" />{text(label, 120, 102, 21)}</>,
+  motor: label => <><path d="M176 78h42" stroke={metal} strokeWidth="9" /><rect x="50" y="34" width="112" height="88" rx="16" fill={metal} /><rect x="148" y="46" width="30" height="64" rx="4" fill={steel} />{text(label, 104, 85, 20, dark)}</>,
+  proto: (label, color, columns) => { const count = columns || 16; const width = count * 11 + 10; return <><rect x={120 - width / 2} y="26" width={width} height="98" rx="5" fill={color === dark ? pale : color} stroke={steel} strokeWidth="2" />{range(8).flatMap(row => range(count).map(n => <rect key={`${row}-${n}`} x={120 - width / 2 + 8 + n * 11} y={34 + row * 10 + (row > 3 ? 8 : 0)} width="4" height="4" fill={color === dark ? dark : gold} />))}{tag(label, 146)}</>; },
+  ribbon: (label, color) => <>{[red, amber, green, blue, violet].map((tone, n) => wire(color === dark ? tone : color, `M54 ${54 + n * 8}c50-34 82 34 132 0`, 6)).map((path, n) => <g key={n}>{path}</g>)}<rect x="22" y="44" width="36" height="52" rx="4" fill={dark} /><rect x="182" y="44" width="36" height="52" rx="4" fill={dark} />{tag(label, 136)}</>,
+  spool: (label, color) => <><circle cx="120" cy="72" r="58" fill={color} stroke={dark} strokeOpacity=".35" strokeWidth="2" />{[48, 40, 32].map(r => <circle key={r} cx="120" cy="72" r={r} stroke={pale} strokeOpacity=".3" strokeWidth="2" />)}<circle cx="120" cy="72" r="22" fill="#eeefec" />{tag(label)}</>,
+  box: (label, color) => <><rect x="44" y="30" width="152" height="98" rx="8" fill={color} />{[[56, 42], [184, 42], [56, 116], [184, 116]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="5" fill={metal} />)}{text(label, 120, 87, label.length > 6 ? 20 : 26)}</>,
+  bottle: (label, color) => <><rect x="102" y="12" width="36" height="24" rx="4" fill={dark} /><path d="M98 34h44l22 24v82H76V58Z" fill={color} /><rect x="76" y="74" width="88" height="42" fill={pale} />{text(label, 120, 101, label.length > 6 ? 15 : 20, dark)}</>,
+  meter: label => <><rect x="76" y="10" width="88" height="140" rx="12" fill={red} /><rect x="84" y="18" width="72" height="124" rx="7" fill={dark} /><rect x="91" y="26" width="58" height="34" fill={lcd} />{text(label, 120, 50, 20, dark)}<circle cx="120" cy="92" r="21" fill={steel} /><path d="m120 92 8-14" stroke={pale} strokeWidth="4" /></>,
+  iron: (label, color) => <><path d="M20 72h44" stroke={metal} strokeWidth="7" strokeLinecap="round" /><path d="M62 72h48" stroke={steel} strokeWidth="16" /><rect x="106" y="54" width="104" height="36" rx="14" fill={color} />{tag(label, 126)}</>,
+  driver: (label, color) => <><path d="M26 72h92" stroke={steel} strokeWidth="9" /><rect x="114" y="50" width="96" height="44" rx="16" fill={color} /><path d="M132 62h62m-62 20h62" stroke={pale} strokeOpacity=".5" strokeWidth="4" />{tag(label, 126)}</>,
+  plier: (label, color) => <><path d="M112 58c-20 20-30 38-34 60M128 58c20 20 30 38 34 60" stroke={color} strokeWidth="15" strokeLinecap="round" /><path d="m118 8-14 42 14 16V8ZM122 8l14 42-14 16V8Z" fill={steel} /><circle cx="120" cy="56" r="8" fill={dark} />{tag(label, 153)}</>,
+  adapter: label => adapter(label),
+  battery: (label, color) => <><rect x="194" y="58" width="13" height="34" fill={metal} /><rect x="38" y="36" width="158" height="78" rx="8" fill={color} /><path d="M164 36v78" stroke={dark} strokeWidth="12" />{text(label, 102, 84, 24, color === metal ? dark : pale)}{text('+', 182, 82, 24, dark)}</>,
+};
+export function seriesDrawing(sku: string): ReactNode {
+  const drawing = Object.hasOwn(seriesDrawings, sku) ? seriesDrawings[sku] : undefined;
+  return drawing && shapes[drawing.kind]?.(drawing.label, drawing.color ?? dark, drawing.count ?? 0);
+}

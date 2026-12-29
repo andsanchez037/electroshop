@@ -1,10 +1,13 @@
 import type { CategoryId, Product } from './catalog';
+import { seriesProducts, seriesTypes } from './catalog-series.ts';
 
 /** Tipos de producto del catálogo. La base de datos solo guarda la categoría; el tipo se resuelve por SKU. */
 export const productTypes = [
   { id: 'pasivos', category: 'componentes', name: 'Resistencias y capacitores' },
   { id: 'led', category: 'componentes', name: 'LED e indicadores' },
   { id: 'semiconductores', category: 'componentes', name: 'Semiconductores' },
+  { id: 'integrados', category: 'componentes', name: 'Circuitos integrados y cristales' },
+  { id: 'potencia', category: 'componentes', name: 'Fusibles y relevadores' },
   { id: 'conectores', category: 'componentes', name: 'Interruptores y conectores' },
   { id: 'placas', category: 'desarrollo', name: 'Placas de desarrollo' },
   { id: 'sensores', category: 'desarrollo', name: 'Sensores' },
@@ -15,6 +18,7 @@ export const productTypes = [
   { id: 'medicion', category: 'herramientas', name: 'Medición' },
   { id: 'soldadura', category: 'herramientas', name: 'Soldadura' },
   { id: 'manual', category: 'herramientas', name: 'Herramienta manual' },
+  { id: 'montaje', category: 'herramientas', name: 'Cajas y tornillería' },
   { id: 'fuentes', category: 'energia', name: 'Fuentes y eliminadores' },
   { id: 'reguladores', category: 'energia', name: 'Reguladores y cargadores' },
   { id: 'baterias', category: 'energia', name: 'Baterías y portapilas' },
@@ -43,8 +47,8 @@ const rows: readonly Row[] = [
   ['C018', 'semiconductores', 'Optoacoplador PC817', 'Aísla la señal de control del circuito de potencia por medio de luz.', 14, 0],
   ['C019', 'conectores', 'Interruptor de palanca', 'Interruptor de dos posiciones para panel, con tuerca de montaje.', 24, 13],
   ['C020', 'conectores', 'Tira de pines macho · 40 pines', 'Tira recortable para llevar módulos y placas a la protoboard.', 10, 38],
-  ['D005', 'placas', 'Placa compatible Uno R3', 'Placa para empezar a programar, compatible con el formato Uno y sus shields.', 219, 12],
-  ['D006', 'placas', 'Placa compatible Nano', 'Formato compacto que se inserta en la protoboard.', 129, 15],
+  ['D005', 'placas', 'Placa compatible Uno R3', 'Placa para empezar a programar, compatible con el formato Uno y sus shields. Compatible con Arduino.', 219, 12],
+  ['D006', 'placas', 'Placa compatible Nano', 'Formato compacto que se inserta en la protoboard. Compatible con Arduino.', 129, 15],
   ['D007', 'placas', 'Placa ESP32 DevKit', 'Placa con WiFi y Bluetooth para proyectos conectados.', 189, 10],
   ['D008', 'placas', 'Placa ESP8266 NodeMCU', 'Placa con WiFi para sensores remotos y automatización sencilla.', 139, 8],
   ['D009', 'placas', 'Placa RP2040 Pico', 'Placa con microcontrolador RP2040, programable en MicroPython o C.', 149, 5],
@@ -93,9 +97,9 @@ const rows: readonly Row[] = [
   ['E020', 'baterias', 'Portapilas para 4 pilas AA', 'Soporte con cables para proyectos móviles. No incluye pilas.', 29, 0],
 ];
 
-export const extraProducts: readonly Product[] = rows.map(([code, , name, description, pesos, stock]) => ({
+export const extraProducts: readonly Product[] = [...rows.map(([code, , name, description, pesos, stock]) => ({
   sku: `ES-${code}`, name, category: letters[code[0]!]!, description, price_cents: pesos * 100, stock_demo: stock,
-}));
+})), ...seriesProducts];
 
 const typeBySku: Readonly<Record<string, ProductTypeId>> = {
   'ES-C001': 'pasivos', 'ES-C002': 'led', 'ES-C003': 'pasivos', 'ES-C004': 'conectores',
@@ -103,6 +107,7 @@ const typeBySku: Readonly<Record<string, ProductTypeId>> = {
   'ES-H001': 'medicion', 'ES-H002': 'manual', 'ES-H003': 'soldadura', 'ES-H004': 'manual',
   'ES-E001': 'fuentes', 'ES-E002': 'baterias', 'ES-E003': 'reguladores', 'ES-E004': 'cables',
   ...Object.fromEntries(rows.map(([code, type]) => [`ES-${code}`, type])),
+  ...seriesTypes,
 };
 export const productType = (sku: string) => Object.hasOwn(typeBySku, sku)
   ? productTypes.find(type => type.id === typeBySku[sku]) : undefined;

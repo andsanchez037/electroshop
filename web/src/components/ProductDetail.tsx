@@ -3,6 +3,7 @@ import { categories, normalize, formatPrice, stockLimit, type Product } from '..
 import { loadStoreProducts } from '../data/checkout-client';
 import ProductGallery from './ProductGallery';
 import ProductCard from './ProductCard';
+import { useRecent } from '../data/recent';
 import FavoriteButton from './FavoriteButton';
 import { productType } from '../data/catalog-extra.ts';
 import { AddToCart } from './cart/CartControls';
@@ -12,6 +13,8 @@ export default function ProductDetail({ loader = loadStoreProducts }: { loader?:
   const [product, setProduct] = useState<Product>();
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+
+  const { recent, clear } = useRecent(product?.sku);
 
   useEffect(() => {
     let active = true;
@@ -38,6 +41,8 @@ export default function ProductDetail({ loader = loadStoreProducts }: { loader?:
   const siblings = items.filter(item => item.category === product.category && item.sku !== product.sku);
   const related = [...siblings.filter(item => type && productType(item.sku)?.id === type.id),
     ...siblings.filter(item => !type || productType(item.sku)?.id !== type.id)].slice(0, 4);
+
+  const seen = recent.flatMap(sku => items.filter(item => item.sku === sku && !related.includes(item))).slice(0, 4);
 
   const commercial = product.commercialStock !== undefined;
   const reference = product.catalogStatus !== 'verified';
@@ -79,6 +84,10 @@ export default function ProductDetail({ loader = loadStoreProducts }: { loader?:
     {related.length > 0 && <section className="home-section related-products">
       <div className="section-heading"><h2>Productos relacionados</h2><a href={`/catalogo?categoria=${product.category}`}>Ver categoría</a></div>
       <div className="product-grid home-products">{related.map(item => <ProductCard key={item.sku} product={item} />)}</div>
+    </section>}
+    {seen.length > 0 && <section className="home-section">
+      <div className="section-heading"><h2>Vistos recientemente</h2><button type="button" className="text-button" onClick={clear}>Borrar historial</button></div>
+      <div className="product-grid home-products">{seen.map(item => <ProductCard key={item.sku} product={item} />)}</div>
     </section>}
   </>;
 }
