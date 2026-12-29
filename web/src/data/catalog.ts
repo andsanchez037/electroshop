@@ -1,3 +1,5 @@
+import { extraProducts, productType, type ProductTypeId } from './catalog-extra.ts';
+
 export const categories = [
   { id: 'componentes', name: 'Componentes', mark: '01', description: 'Pequeñas piezas, grandes posibilidades.' },
   { id: 'desarrollo', name: 'Desarrollo', mark: '02', description: 'Del primer circuito al siguiente prototipo.' },
@@ -38,14 +40,31 @@ export const products: readonly Product[] = [
   { sku: 'ES-E002', name: 'Portapilas de práctica', category: 'energia', description: 'Soporte para dos pilas AA en montajes de alimentación portátil.', price_cents: 2500, stock_demo: 30 },
   { sku: 'ES-E003', name: 'Módulo regulador Delta', category: 'energia', description: 'Módulo de referencia para proyectos de regulación de tensión.', price_cents: 6900, stock_demo: 11 },
   { sku: 'ES-E004', name: 'Cable de alimentación USB', category: 'energia', description: 'Cable USB de un metro para conexiones de alimentación de baja tensión.', price_cents: 4900, stock_demo: 16 },
+  ...extraProducts,
 ];
 
 export const normalize = (value: string) => value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-MX');
 export const findProduct = (sku: string | null) => products.find(product => normalize(product.sku) === normalize(sku ?? ''));
-export function filterProducts(source: readonly Product[], query = '', category = '', available = false) {
-  const search = normalize(query);
-  return source.filter(product => (!search || normalize(`${product.name} ${product.sku}`).includes(search))
-    && (!category || product.category === category) && (!available || stockLimit(product) > 0));
+const fillerWords = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'para', 'con', 'y']);
+function searchTerms(query: string) {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  const useful = words.filter(word => !fillerWords.has(word));
+  return useful.length ? useful : words;
+}
+/** Cada palabra debe aparecer en el nombre, SKU, categoría o descripción, en cualquier orden. */
+function matches(product: Product, terms: readonly string[]) {
+  const category = categories.find(item => item.id === product.category)?.name ?? '';
+  const text = normalize(`${product.name} ${product.sku} ${category} ${productType(product.sku)?.name ?? ''} ${product.description}`);
+  return terms.every(term => text.includes(term));
+}
+export interface ProductFilters { type?: ProductTypeId | ''; minCents?: number; maxCents?: number; skus?: readonly string[] }
+export function filterProducts(source: readonly Product[], query = '', category = '', available = false,
+  { type, minCents = 0, maxCents = Infinity, skus }: ProductFilters = {}) {
+  const terms = searchTerms(query);
+  return source.filter(product => matches(product, terms)
+    && (!category || product.category === category) && (!available || stockLimit(product) > 0)
+    && (!type || productType(product.sku)?.id === type) && (!skus || skus.includes(product.sku))
+    && product.price_cents >= minCents && product.price_cents <= maxCents);
 }
 export const stockLimit = (product: Product) => product.commercialStock ?? product.stock_demo;
 export const formatPrice = (cents: number) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(cents / 100);
@@ -55,4 +74,9 @@ export const productUrl = (sku: string) => `/producto?sku=${encodeURIComponent(s
 export async function loadProducts(): Promise<readonly Product[]> {
   const { loadCatalogProducts } = await import('./catalog-source');
   return loadCatalogProducts();
+}
+/** Para navegar: admite datos de hasta cinco minutos. Carrito y checkout usan loadProducts. */
+export async function loadCachedProducts(): Promise<readonly Product[]> {
+  const { loadCatalogProducts } = await import('./catalog-source');
+  return loadCatalogProducts({ cached: true });
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'reac
 import { AdminAccessError, AdminOperationError, createAdminGateway, type AdminGateway, type AdminSession } from '../../data/admin-source';
 import { type AdminCategory, type AdminProduct, type ProductDraft } from '../../data/admin-product';
 import { formatPrice, normalize } from '../../data/catalog';
+import { clearCatalogCache } from '../../data/catalog-cache';
 import CommercialWorkspace, { type Module } from './CommercialWorkspace';
 import NotificationWorkspace from './NotificationWorkspace';
 import LaunchWorkspace from './LaunchWorkspace';
@@ -46,6 +47,8 @@ export default function AdminApp({ gateway: supplied }: { gateway?: AdminGateway
     setError('');
   }, [clearPrivate]);
 
+  // Al salir del panel, la tienda de esta pestaña debe mostrar los cambios recién guardados.
+  useEffect(() => { window.addEventListener('pagehide', clearCatalogCache); return () => window.removeEventListener('pagehide', clearCatalogCache); }, []);
   useEffect(() => {
     if (gateway) return;
     let active = true;

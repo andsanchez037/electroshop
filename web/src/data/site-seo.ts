@@ -5,7 +5,7 @@ import { deliveryAsset } from './commercial';
 const node = globalThis as typeof globalThis & { process?: { env?: BusinessEnv } };
 export const site = publicSite(buildEnvironment(import.meta.env, node.process?.env));
 export const catalogProductPath = (sku: string) => '/productos/' + encodeURIComponent(sku) + '/';
-const publicPaths = ['/', '/acerca/', '/catalogo/', ...policyKeys.map(policyRoute)];
+const publicPaths = ['/', '/acerca/', '/catalogo/', '/calculadoras/', ...policyKeys.map(policyRoute)];
 export const normalizedPath = (path: string) => path.endsWith('/') ? path : path + '/';
 export const siteUrl = (path: string) => site.origin ? new URL(normalizedPath(path), site.origin).href : undefined;
 export const publicIndexPath = (path: string) => publicPaths.includes(normalizedPath(path)) || /^\/productos\/[A-Z0-9][A-Z0-9-]{0,49}\/$/.test(path);

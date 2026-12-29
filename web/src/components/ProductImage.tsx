@@ -25,6 +25,6 @@ export default function ProductImage({ product, asset, sizes, eager = false }: {
     {asset && failed !== asset.src
       ? <img src={asset.src} srcSet={asset.srcSet} sizes={sizes} width={asset.width} height={asset.height}
           alt={asset.alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(asset.src)} />
-      : <><ProductArt category={product.category} />{asset?.alt && <span className="sr-only">Imagen no disponible: {asset.alt}</span>}</>}
+      : <><ProductArt category={product.category} sku={product.sku} />{asset?.alt && <span className="sr-only">Imagen no disponible: {asset.alt}</span>}</>}
   </div>;
 }

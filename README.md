@@ -45,18 +45,22 @@ Abre http://127.0.0.1:4321. `npm.cmd` evita el bloqueo de npm.ps1 sin cambiar la
 | Ruta | Comprobar |
 | --- | --- |
 | `/` | Buscador, categorías y cuatro destacados con enlaces funcionales |
-| `/catalogo` | 16 productos de referencia, búsqueda, categoría, disponibilidad, orden y restablecimiento |
+| `/catalogo` | 420 productos de referencia, búsqueda, categoría, tipo, precio, favoritos, vista de lista, disponibilidad, orden, filtros aplicados y restablecimiento |
+| `/catalogo?q=placa+desarrollo` | Placas, con Nova al inicio: palabras separadas, en cualquier orden |
+| `/catalogo?tipo=sensores&vista=lista` | 30 sensores en vista de lista |
+| `/calculadoras` | Resistencia para un LED y código de colores, con enlace a la ficha del valor |
+| `/catalogo?categoria=componentes&disponibles=1&orden=price-asc` | 198 productos; al abrir uno y volver se conservan filtros y orden |
 | `/catalogo?q=es-d001` | Un resultado sin distinguir mayúsculas |
-| `/catalogo?categoria=energia` | Cuatro productos de Energía |
+| `/catalogo?categoria=energia` | 55 productos de Energía |
 | `/producto?sku=ES-D001` | Descripción, precio MXN, SKU, 8 unidades demo, cantidad |
 | `/producto?sku=ES-C003` | Sin stock demo, cantidad deshabilitada |
 | `/producto?sku=INVALIDO` | Producto no encontrado y enlace para volver |
-| `/carrito` | Cantidades por SKU, disponibilidad, subtotal MXN y acceso a la simulación |
+| `/carrito` | Copiar la lista o descargarla en CSV, cantidades por SKU, disponibilidad, subtotal MXN y acceso a la simulación |
 | `/checkout` | Revisión, entrega simulada y confirmación temporal |
 | `/acerca` | Alcance y límites |
 | `/no-existe` | Página 404 |
 
-Prueba a 360, 390, 768, 1024 y 1440 px. Usa Tab para saltar al contenido y Enter para buscar. En móvil, abre los filtros mediante su control. Escribe `inexistente` para ver cero resultados y limpia filtros. Recarga una ficha para comprobar el SKU. Los filtros se inicializan desde la URL de entrada.
+Prueba a 360, 390, 768, 1024 y 1440 px. Usa Tab para saltar al contenido y Enter para buscar. En móvil, abre los filtros mediante su control. Escribe `inexistente` para ver cero resultados y limpia filtros. Recarga una ficha para comprobar el SKU. Los filtros y el orden se guardan en la URL. En `/catalogo`, el buscador del encabezado filtra mientras escribes.
 
 ## Calidad y evidencia
 
@@ -84,12 +88,13 @@ Resultados auténticos e incidencias: [docs/ESTADO.md](docs/ESTADO.md). Las prue
 - `web/src/pages/`: Astro estático; inicio, catálogo, producto por query SKU, acerca y 404.
 - `web/src/layouts/Layout.astro`: HTML en español, metadatos, header con buscador GET, navegación, skip link y footer.
 - `web/src/components/`: catálogo/detalle React hidratados, tarjetas e ilustraciones reutilizables; destacados del inicio renderizados estáticamente.
-- `web/src/data/catalog.ts`: contrato tipado, 16 productos, cuatro categorías, precios enteros en centavos y adaptador local pequeño `loadProducts`.
+- `web/src/data/catalog.ts`, `catalog-extra.ts` y `catalog-series.ts`: contrato tipado, 420 productos, cuatro categorías, 20 tipos, precios enteros en centavos y adaptador local pequeño `loadProducts`.
+- `web/src/data/catalog-cache.ts`: en modo `supabase`, la portada, el catálogo, la ficha y las sugerencias reutilizan el catálogo hasta cinco minutos en la misma pestaña (`sessionStorage`). Carrito y checkout siempre consultan de nuevo; recargar la página o salir del panel también. Los productos propios aparecen antes que las fichas de referencia.
 - `web/src/styles/global.css`: Tailwind compilado mediante Vite y estilos originales responsive; sin CDN, fuentes ni imágenes remotas.
 - `web/scripts/smoke.mjs`: navegador y evidencia reproducible.
 - `web/*config*`, `web/package.json`, `web/package-lock.json`: configuración y dependencias reproducibles. Testing Library, jsdom, axe y Playwright Core se usan solo para verificación.
 
-En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega el flujo funcional descrito abajo. Se conservan el wordmark temporal y las ilustraciones SVG propias por categoría.
+En la entrega histórica CP-002, el carrito estaba deshabilitado. CP-005 agrega el flujo funcional descrito abajo. Se conservan el wordmark temporal y las ilustraciones SVG propias. Las 420 fichas de referencia tienen un dibujo cada una; en las series, el dibujo es genérico por familia y muestra el valor o modelo; los demás SKU sin fotografía usan el de su categoría (`ProductArt.tsx` y `product-drawings.tsx`).
 
 La ficha estática genérica resuelve el SKU al hidratar: requiere JavaScript y ofrece aviso si está desactivado. Actualiza el título en navegador; metadatos sociales genéricos, sin URL canónica hasta disponer de dominio autorizado. Catálogo con carga, vacío y error/reintento sin retrasos artificiales.
 
@@ -107,6 +112,7 @@ CP-002 ya fue integrado en main. Esta fase se desarrolla en `cp-003-supabase` de
 
 - `supabase/migrations/20261026000100_catalog_security.sql`: tablas categories/products/admin_users, constraints, grants mínimos y RLS; helper sin parámetros en esquema privado, search_path vacío y membresía verificada en PostgreSQL. No crea usuarios.
 - `supabase/seed.sql`: cuatro categorías y 16 productos CP-002; upsert reproducible. `npm.cmd run seed:generate` lo regenera; `seed:check` detecta divergencias. El seed sobrescribe los datos demo de los mismos SKU, sin borrar filas extra; solo aplicar en contexto demo revisado.
+- `supabase/cargar_catalogo.sql`: agrega los 404 productos de referencia nuevos sin modificar filas existentes; es la opción para una base con datos. `supabase/revertir_catalogo.sql` quita solo las filas agregadas que nadie ha editado. Ambos se generan junto con el seed.
 - `supabase/tests/database/catalog_rls.test.sql`: 53/53 pgTAP locales ejecutados para anon/usuario normal/admin; también autoasignación, metadata falsificada, revocación, grants y constraints. Plan explícito y runner que rechaza suites incompletas, SKIP y TODO.
 - `web/src/data/catalog-source.ts`: adaptador tipado compatible con `loadProducts(): Promise<readonly Product[]>`; REST Supabase mediante fetch nativo, sin SDK/dependencias nuevas. Selección de columnas, paginación por Content-Range/count exacto, validación de datos y errores sin detalles sensibles. Catálogo y ficha usan el mismo origen.
 - `web/scripts/public-env.mjs` y `astro.config.mjs`: validación de variables públicas antes del bundle y al elegir adaptador. No imprime claves ni URLs.
