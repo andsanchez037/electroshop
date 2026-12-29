@@ -372,3 +372,11 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Orden:** en modo `supabase`, primero los productos propios y después las fichas de referencia en su orden editorial; antes era por SKU.
 - **Comandos:** check, lint, 198 Vitest y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Modo `supabase` comprobado en Chromium con respuestas simuladas, sin tocar la base remota.
 - **No ejecutado:** smoke administrativo y pruebas de base de datos; requieren Docker y Supabase locales. `admin-local-smoke.mjs` ahora recarga antes de contar.
+
+### 2026-12-29 — Carga del catálogo preparada, sin aplicar / PASS_LOCAL · pendiente del operador
+
+- **Estado remoto:** lectura pública del catálogo publicado: 16 productos de referencia. Solo difieren del repositorio en sus descripciones.
+- **Archivos:** `supabase/cargar_catalogo.sql` y `supabase/revertir_catalogo.sql`, generados por `web/scripts/generate-seed.mjs` y verificados con `seed:check`. A diferencia de `seed.sql`, la carga no sobrescribe productos.
+- **Ensayo:** PostgreSQL 16 desechable, con las 17 migraciones y un esquema `auth` mínimo. De 16 a 420 productos, repetible, los 16 originales intactos y visibles para `anon`. La reversión conserva las filas editadas. Tarda menos de un segundo.
+- **Orden recomendado:** publicar primero el PR y después cargar, porque la versión publicada no tiene los filtros ni las ilustraciones nuevas.
+- **No ejecutado:** SQL remoto y pgTAP (no disponible aquí).
