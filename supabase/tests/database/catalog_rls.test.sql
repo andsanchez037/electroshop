@@ -72,7 +72,7 @@ select throws_ok($$insert into public.products(sku,name,description,category_id,
 
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}', true);
 select ok(electroshop_private.is_admin(), 'Admin verificado desde PostgreSQL');
-select is((select count(*) from public.products), 18::bigint, 'Admin lee también productos ocultos');
+select is((select count(*) from public.products), 422::bigint, 'Admin lee también productos ocultos');
 select is((select count(*) from public.categories), 5::bigint, 'Admin lee categorías ocultas');
 select lives_ok($$insert into public.products(sku,name,description,category_id,price_cents) values ('TEST-ADMIN','Producto demo','Fixture','componentes',123)$$, 'Admin inserta');
 with changed as (update public.products set price_cents=456, stock_demo=2, is_active=false where sku='TEST-ADMIN' returning sku)

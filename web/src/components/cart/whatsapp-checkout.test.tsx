@@ -64,6 +64,26 @@ describe('Pedido por WhatsApp', () => {
     expect(await screen.findByRole('heading', { name: 'Carrito vacío' })).toBeTruthy();
     expect(localStorage.getItem(CART_KEY)).toBeNull();
   });
+  it.each([[true, 'Recibimos tu pedido'], [false, 'Termina tu pedido en WhatsApp']])('registra el pedido cuando está activo (aviso: %s)', async (notified, heading) => {
+    seed();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const request = vi.fn<typeof fetch>(async (_url, init) => Response.json(init?.method === 'POST' ? { registered: true, notified } : { enabled: true }));
+    vi.stubGlobal('fetch', request);
+    const user = userEvent.setup();
+    render(<WhatsappCheckout number={number} loader={loader} />);
+    await user.click(await screen.findByRole('radio', { name: /Recolección/ }));
+    await user.type(screen.getByLabelText('Tu nombre'), 'Ana');
+    await user.click(screen.getByRole('button', { name: 'Hacer pedido' }));
+    expect(screen.getByLabelText('Teléfono o WhatsApp').getAttribute('aria-invalid')).toBe('true');
+    await user.type(screen.getByLabelText('Teléfono o WhatsApp'), '669 000 0000');
+    await user.click(screen.getByRole('button', { name: 'Hacer pedido' }));
+    expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
+    const posts = request.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(String(posts[0]![1]!.body))).toMatchObject({ phone: '669 000 0000', method: 'pickup', items: [{ sku: product.sku, quantity: 2 }] });
+    expect(localStorage.getItem(CART_KEY) === null).toBe(notified);
+    expect(screen.queryByRole('button', { name: 'Modificar pedido' }) === null).toBe(notified);
+  });
   it('bloquea el envío si faltan existencias', async () => {
     seed(product.stock_demo + 1);
     render(<WhatsappCheckout number={number} loader={loader} />);

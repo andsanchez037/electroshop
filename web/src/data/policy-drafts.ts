@@ -2,7 +2,7 @@ import type { PolicyDocument, PolicyName } from './business';
 
 // Borradores para revisión del titular. Fuentes, decisiones por aprobar y datos faltantes: docs/POLITICAS_REVISION.md
 const page = (...sections: [heading: string, ...paragraphs: string[]][]): PolicyDocument =>
-  ({ version: 'borrador-2', sections: sections.map(([heading, ...paragraphs]) => ({ heading, paragraphs })) });
+  ({ version: 'borrador-3', sections: sections.map(([heading, ...paragraphs]) => ({ heading, paragraphs })) });
 export const drafts: Record<PolicyName, PolicyDocument> = {
   privacidad: page(
     ['Quién es responsable de tus datos',
@@ -17,10 +17,11 @@ export const drafts: Record<PolicyName, PolicyDocument> = {
     ['Con quién se comparten',
       'Paqueterías: reciben tu nombre, teléfono y domicilio para entregar tu pedido. Autoridades: reciben información cuando la ley lo exige. No vendemos ni rentamos tus datos.',
       'WhatsApp, de Meta: tu pedido y la conversación viajan por este servicio, que tiene sus propias condiciones y su propio aviso de privacidad. Si prefieres no usarlo, pide otro medio en la página de contacto.',
-      'Netlify aloja este sitio y Supabase sirve el catálogo. Reciben datos técnicos de tu visita, como la dirección IP y el tipo de navegador. Las fotografías de productos pueden cargarse desde Cloudinary, que recibe esos mismos datos técnicos. Estos proveedores pueden tratar datos fuera de México.'],
+      'Telegram: cuando el formulario pide tu teléfono y muestra "Hacer pedido", quien atiende la tienda recibe por este servicio un aviso con tu nombre, teléfono, forma de entrega, código postal, ciudad y productos. Los avisos llegan a un bot y no usan cifrado de extremo a extremo.',
+      'Netlify aloja este sitio y procesa el envío del formulario. Supabase sirve el catálogo y, cuando el formulario pide tu teléfono, guarda tu pedido en una base de datos privada. Reciben datos técnicos de tu visita, como la dirección IP y el tipo de navegador. Las fotografías de productos pueden cargarse desde Cloudinary, que recibe esos mismos datos técnicos. Estos proveedores pueden tratar datos fuera de México.'],
     ['Qué se guarda en tu navegador',
       'El sitio guarda en tu dispositivo el carrito, los favoritos, los productos vistos recientemente y el tema claro u oscuro. También conserva una copia temporal del catálogo mientras la pestaña está abierta. No usamos cookies publicitarias ni herramientas de analítica.',
-      'El nombre, el código postal y la ciudad que escribes al preparar tu pedido se agregan al mensaje de WhatsApp y el sitio no los guarda. Puedes borrar lo almacenado desde la configuración de tu navegador; al hacerlo se vacían el carrito y los favoritos.'],
+      'Los datos que escribes al preparar tu pedido se agregan al mensaje de WhatsApp. Si el formulario te pide teléfono, también se registran con tu pedido, como se explica en este aviso; si no lo pide, el sitio no los guarda. Puedes borrar lo almacenado desde la configuración de tu navegador; al hacerlo se vacían el carrito y los favoritos.'],
     ['Tus derechos ARCO',
       'Puedes pedir acceso a tus datos, corregirlos, cancelarlos u oponerte a su uso. También puedes revocar tu consentimiento o pedir que limitemos el uso de tus datos.',
       'Envía tu solicitud al correo de privacidad de este aviso. Incluye tu nombre, un medio para responderte, el derecho que quieres ejercer y los datos a los que se refiere. Para proteger tu información verificaremos tu identidad, por ejemplo mediante el número con el que hiciste el pedido. Si actúas en nombre de otra persona, acredita la representación. Para una corrección, indica el cambio y el documento que lo respalda.',
@@ -28,7 +29,7 @@ export const drafts: Record<PolicyName, PolicyDocument> = {
       'Hay datos que no podemos eliminar de inmediato, como los de un pedido en curso o los que la ley obliga a conservar. En ese caso te diremos cuáles y por qué.',
       'Si no estás de acuerdo con la respuesta, puedes acudir a la Secretaría Anticorrupción y Buen Gobierno, autoridad en materia de datos personales.'],
     ['Cuánto tiempo los conservamos',
-      'Conservamos la conversación y los datos de entrega hasta 12 meses después de tu última compra o aclaración. Los comprobantes y datos fiscales se conservan durante el plazo que exijan las leyes. Al terminar, los eliminamos o los bloqueamos mientras exista una responsabilidad legal pendiente.'],
+      'Conservamos la conversación, el pedido registrado, los avisos y los datos de entrega hasta 12 meses después de tu última compra o aclaración. Los comprobantes y datos fiscales se conservan durante el plazo que exijan las leyes. Al terminar, los eliminamos o los bloqueamos mientras exista una responsabilidad legal pendiente.'],
     ['Seguridad y menores de edad',
       'Limitamos el acceso a tus datos a quien atiende los pedidos. Si ocurre una vulneración que afecte de forma significativa tus derechos, te avisaremos para que puedas protegerte.',
       'Si eres menor de edad, haz tu pedido con autorización y acompañamiento de tu madre, padre o tutor.'],

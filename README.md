@@ -163,6 +163,10 @@ El sitio no cobra, no aparta inventario y no registra estos pedidos en administr
 
 Para probarlo desde `web`, agrega `PUBLIC_ORDERS_WHATSAPP` a `.env`, ejecuta `npm.cmd run dev`, agrega un producto y continúa con el pedido. Los builds locales sin la variable y el smoke conservan el recorrido DEMO.
 
+### Registro y aviso por Telegram
+
+Con Telegram configurado, el checkout también pide teléfono, registra el pedido en Supabase y avisa al titular. Está apagado hasta completar la [guía de activación](docs/PEDIDOS_TELEGRAM_SETUP.md).
+
 ## Políticas y aviso de privacidad
 
 Los siete borradores están en `web/src/data/policy-drafts.ts` y se ven en `/privacidad/`, `/terminos/`, `/envios/`, `/devoluciones/`, `/cancelaciones/`, `/garantias/` y `/contacto/`. Siguen sin aprobar. Decisiones, datos faltantes y fuentes: [docs/POLITICAS_REVISION.md](docs/POLITICAS_REVISION.md). Para probarlos: `npm run dev` en `web/` y abre esas rutas.

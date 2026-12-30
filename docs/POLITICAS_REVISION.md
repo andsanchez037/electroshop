@@ -1,6 +1,6 @@
 # Políticas y aviso de privacidad · revisión del titular
 
-**Estado:** `borrador-2`, sin aprobar. Textos en `web/src/data/policy-drafts.ts`. El sitio los muestra con la leyenda "Borrador pendiente de aprobación".
+**Estado:** `borrador-3`, sin aprobar. Textos en `web/src/data/policy-drafts.ts`. El sitio los muestra con la leyenda "Borrador pendiente de aprobación".
 
 > No se cotejaron con el texto oficial. `www.diputados.gob.mx` y `dof.gob.mx` están bloqueados en el entorno donde se redactaron; la investigación usó extractos de búsqueda de copias de la ley, prensa y despachos. Esto no sustituye una asesoría legal.
 
@@ -37,7 +37,7 @@
 ## Para publicar la versión aprobada
 - La aprobación usa `BUSINESS_POLICIES_APPROVED` y `BUSINESS_PROFILE_JSON`. Los siete textos completos exceden el límite aproximado de 4 KB de variables de las Functions, así que antes hay que leer los textos aprobados desde el repositorio y dejar en la variable solo los datos del titular.
 - En `contacto`, `privacidad` y `terminos`, retirar las frases que remiten a "la versión aprobada".
-- Al activar los avisos por Telegram, agregar al aviso qué datos se guardan en Supabase y se envían a Telegram, y corregir la frase que dice que el sitio no los guarda.
+- El aviso ya describe el registro en Supabase y los avisos por Telegram, que solo operan cuando el formulario pide teléfono. El borrado a los 12 meses es manual en WhatsApp, en Telegram y en la tabla `electroshop_private.chat_orders`.
 - Al activar cobro en línea, Skydropx o correos, actualizar los textos y su versión.
 
 ## Fuentes consultadas mediante búsqueda

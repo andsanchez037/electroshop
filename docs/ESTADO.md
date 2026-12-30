@@ -347,6 +347,14 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Pasaron `npm run check`, `lint`, `test` (188) y `build`. El smoke DEMO pasó completo con Chromium en lugar de Edge. El recorrido de WhatsApp pasó con axe a 360 y 1440 px en claro y oscuro, con `wa.me` interceptado. No se repitió pgTAP porque la base no cambió.
 - Pendiente: envío real desde un teléfono, publicación autorizada, catálogo y existencias verificados y políticas aprobadas. El aviso de privacidad definitivo debe mencionar la atención por WhatsApp.
 
+### 2026-12-29 — Registro de pedidos por chat y aviso por Telegram / PASS_LOCAL
+
+- Solicitud directa del titular. El checkout por WhatsApp registra el pedido y avisa por Telegram. Queda apagado hasta configurar el servidor. [Activación](PEDIDOS_TELEGRAM_SETUP.md)
+- Rutas: `supabase/migrations/20261229000100_chat_orders.sql`, `supabase/tests/database/chat_orders.test.sql`, `web/netlify/functions/chat-order.ts`, `web/netlify/lib/chat-order.ts`, `web/src/data/chat-order.ts`, `web/src/components/cart/WhatsappCheckout.tsx`, `web/src/data/policy-drafts.ts` y `web/src/pages/acerca.astro`.
+- Pasaron `npm run check`, `lint`, `test` (196) y `build`, y el recorrido en Chromium con axe a 360 y 1440 px en claro y oscuro, con y sin registro. Las 18 migraciones y todas las suites pgTAP pasaron en PostgreSQL 16 con un esquema Auth sustituto, porque no había Docker. Telegram y la Function se probaron con respuestas simuladas.
+- 2026-12-30: se combinó con la ampliación del catálogo. `check`, `lint`, `test` (212), `seed:check` y `build` PASS; 18 migraciones, seed de 420 productos y las 12 suites pgTAP PASS en el mismo entorno. Se corrigió en `catalog_rls.test.sql` un conteo que seguía en 18 (ahora 422).
+- BLOCKED_EXTERNAL: migración remota, bot, variables de Netlify, mensaje real y aprobación del aviso de privacidad y del plazo de conservación.
+
 ### 2026-12-29 — Correcciones del catálogo autorizadas por el usuario / PASS_LOCAL
 
 - **Rama:** `claude/quirky-ramanujan-2wgd0r`. Alcance: los ocho puntos de la revisión de `/catalogo`. No inicia otro checkpoint ni cambia colores o tipografías.
