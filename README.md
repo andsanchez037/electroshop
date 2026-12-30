@@ -163,6 +163,10 @@ El sitio no cobra, no aparta inventario y no registra estos pedidos en administr
 
 Para probarlo desde `web`, agrega `PUBLIC_ORDERS_WHATSAPP` a `.env`, ejecuta `npm.cmd run dev`, agrega un producto y continúa con el pedido. Los builds locales sin la variable y el smoke conservan el recorrido DEMO.
 
+## Políticas y aviso de privacidad
+
+Los siete borradores están en `web/src/data/policy-drafts.ts` y se ven en `/privacidad/`, `/terminos/`, `/envios/`, `/devoluciones/`, `/cancelaciones/`, `/garantias/` y `/contacto/`. Siguen sin aprobar. Decisiones, datos faltantes y fuentes: [docs/POLITICAS_REVISION.md](docs/POLITICAS_REVISION.md). Para probarlos: `npm run dev` en `web/` y abre esas rutas.
+
 ## CP-006 — aceptación y reproducción local
 
 Netlify publicó `main` en `b3d2ded` en 12 segundos y mantiene la publicación automática habilitada, según la evidencia presentada para el cierre. El usuario confirmó el funcionamiento en producción del catálogo, las fichas, el carrito, el checkout DEMO y el acceso de administrador. Para la revisión de demo, abre el sitio, recarga una ficha por SKU, agrega un producto, revisa el carrito y completa el checkout con datos ficticios. El ingreso a `/admin` requiere una cuenta autorizada. [Sitio publicado](https://electroshopmzt.netlify.app/) · [Evidencia y límites de verificación](docs/CP006_CHECKPOINT.md)

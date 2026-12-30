@@ -22,6 +22,12 @@ La auditoría histórica de CP-004 registró diez hallazgos moderados de tooling
 
 ## Bitácora (Codex debe agregar entradas sin borrar historial)
 
+### 2026-12-29 — Políticas y aviso de privacidad para pedidos por WhatsApp
+- Se redactaron los siete borradores (`borrador-2`) en `web/src/data/policy-drafts.ts` según la operación actual: pedido, envío y pago por chat, sin cuentas ni cobro en el sitio.
+- Compromisos por aprobar, datos faltantes y fuentes: [revisión del titular](POLITICAS_REVISION.md).
+- `BLOCKED_EXTERNAL`: cotejo con el texto oficial de las leyes, datos del titular y aprobación. Las páginas conservan la leyenda de borrador.
+- Comprobaciones: `check`, `lint`, `test` (204) y `build` PASS. Las siete páginas en Chromium a 360 y 1440 px, claro y oscuro: axe sin infracciones, sin desbordes y con la leyenda de borrador. `npm run smoke` no se ejecutó.
+
 ### 2026-10-26 — PRE-CODEX / preparación por orquestador
 - Documentación operativa, instrucciones Codex y requisitos externos redactados.
 - No hay Astro generado ni npm instalado para este proyecto.

@@ -126,3 +126,4 @@ html:has(.cart-drawer[open]) { overflow: hidden; }
 .resistor-figure { width: min(100%, 300px); margin: 0; padding: .8rem; background: var(--image-surface); color: #23282a; border-radius: var(--radius); }
 .resistor-figure figcaption { text-align: center; font-size: .9rem; }
 @media (max-width: 350px) { .theme-selector { width: 4.4rem; padding-inline: .35rem 1.1rem; background-position: right .3rem center; font-size: .75rem; } }
+.policy-document section p + p { margin-top: .75rem; }
