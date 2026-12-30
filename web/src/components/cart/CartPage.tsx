@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { cartSignature, reconcileCart } from '../../data/cart';
+import { cartCsv, cartText, listNotice } from '../../data/cart-list';
 import { cart, useCart } from '../../data/cart-store';
 import { ordersWhatsapp } from '../../data/whatsapp-order';
 import { CatalogStatus, EmptyCart, OrderSummary, ShoppingLines, useShoppingCatalog } from './CartContent';
@@ -29,6 +30,18 @@ export default function CartPage() {
         });
       }
     } finally { pending.current = false; }
+  }
+  async function copyList() {
+    setMessage(''); setError('');
+    try { await navigator.clipboard.writeText(cartText(reviewed)); setMessage('Lista copiada.'); }
+    catch { setError('El navegador no permitió copiar. Descarga la lista en su lugar.'); }
+  }
+  function downloadList() {
+    const url = URL.createObjectURL(new Blob([cartCsv(reviewed)], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = 'lista-electro-shop.csv'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setError(''); setMessage('Lista descargada.');
   }
   const reviewed = reconcileCart(lines, catalog.products);
   const blocked = reviewed.some(line => line.issue);
@@ -79,6 +92,11 @@ export default function CartPage() {
               {blocked ? <p className="shop-warning">Resuelve los cambios de disponibilidad para continuar.</p>
                 : <a href="/checkout" className="button shop-primary">Continuar con el pedido</a>}
               <p className="shop-fine-print">{ordersWhatsapp ? 'El pedido se envía por WhatsApp. Ahí se acuerdan el envío y el pago.' : 'El costo de entrega se muestra al elegir un método.'}</p>
+              {!blocked && <div className="cart-list-tools">
+                <button type="button" className="text-button" onClick={() => void copyList()}>Copiar lista</button>
+                <button type="button" className="text-button" onClick={downloadList}>Descargar para Excel</button>
+                <p className="shop-fine-print">{listNotice}</p>
+              </div>}
             </OrderSummary>
           </div>}
       </>}

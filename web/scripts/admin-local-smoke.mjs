@@ -204,10 +204,11 @@ try {
   expectedFailure = true; await page.reload(); await page.getByRole('heading', { name: 'Iniciar sesión', exact: true }).waitFor(); expectedFailure = false;
   phase = 'public catalog count';
   await publicPage.goto('http://127.0.0.1:4323/catalogo');
-  await publicPage.getByText('16 de 16 productos', { exact: true }).waitFor();
+  await publicPage.reload(); // Recargar omite la caché de cinco minutos.
+  await publicPage.getByText('420 de 420 productos', { exact: true }).waitFor();
   phase = 'public search';
-  await publicPage.getByLabel('Nombre o SKU', { exact: true }).fill('ES-D001');
-  await publicPage.getByText('1 de 16 productos', { exact: true }).waitFor();
+  await publicPage.getByLabel('Buscar por nombre o SKU', { exact: true }).fill('ES-D001');
+  await publicPage.getByText('1 de 420 productos', { exact: true }).waitFor();
   phase = 'network and console accounting';
   assert.equal(externalRequests, 0); assert.deepEqual(errors, []);
   globalThis.console.log('PASS: Auth real local, aislamiento de pestañas y recarga, CRUD, filtros, REST no admin, revocación, catálogo anónimo y axe del login y listado a cinco anchos y del formulario. Sin peticiones externas.');

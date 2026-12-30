@@ -77,7 +77,8 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
         <a href="/" class="wordmark" aria-label="Electro Shop · Inicio"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="4" fill="currentColor"/><path d="M18 5 9 18h7l-2 9 9-13h-7z" fill="white"/></svg><span>Electro<span class="brand-space"> Shop</span></span></a>
         <form action="/catalogo" role="search" class="header-search">
           <label for="site-search" class="sr-only">Buscar por nombre o SKU</label>
-          <input id="site-search" type="search" name="q" placeholder="Buscar productos o SKU" />
+          <input id="site-search" type="search" name="q" placeholder="Buscar productos o SKU" list="search-suggestions" autocomplete="off" />
+          <datalist id="search-suggestions"></datalist>
           <button type="submit" aria-label="Buscar en el catálogo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
         </form>
         <div class="header-tools">
@@ -91,12 +92,14 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
       <nav class="container main-nav" aria-label="Navegación principal">
         <a href="/catalogo" aria-current={isCurrent('/catalogo')}>Catálogo</a>
         {categories.map(category => <a href={`/catalogo?categoria=${category.id}`}>{category.name}</a>)}
+        <a href="/calculadoras" aria-current={isCurrent('/calculadoras')}>Calculadoras</a>
       </nav>
       <details class="mobile-nav container">
         <summary>Menú y categorías</summary>
         <nav aria-label="Navegación móvil">
           <a href="/catalogo" aria-current={isCurrent('/catalogo')}>Catálogo</a>
           {categories.map(category => <a href={`/catalogo?categoria=${category.id}`}>{category.name}</a>)}
+          <a href="/calculadoras" aria-current={isCurrent('/calculadoras')}>Calculadoras</a>
         </nav>
       </details>
     </header>
@@ -106,6 +109,7 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
         <div><a href="/" class="footer-brand">Electro Shop</a><p>Componentes, desarrollo, herramientas y energía.</p></div>
         <nav aria-label="Enlaces del sitio">
           <a href="/catalogo">Catálogo</a>
+          <a href="/calculadoras" aria-current={isCurrent('/calculadoras')}>Calculadoras</a>
           <a href="/acerca">Acerca de Electro Shop</a>
           <a href="/admin">Administración</a>
         </nav>
@@ -115,5 +119,14 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
         <p class="footer-notice">El catálogo distingue las fichas de referencia de los productos verificados.</p>
       </div>
     </footer>
+    <script>
+      import { loadCachedProducts } from '../data/catalog';
+      // Las sugerencias se cargan al usar el buscador; si fallan, la búsqueda normal sigue disponible.
+      const field = document.querySelector<HTMLInputElement>('#site-search');
+      const list = document.querySelector('#search-suggestions');
+      field?.addEventListener('focus', () => {
+        loadCachedProducts().then(products => list?.replaceChildren(...products.map(product => new Option('', product.name)))).catch(() => undefined);
+      }, { once: true });
+    </script>
   </body>
 </html>

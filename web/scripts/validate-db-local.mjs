@@ -35,7 +35,7 @@ try {
     'users', (select count(*) from auth.users));`;
   const before = sql(snapshotSql);
   const data = JSON.parse(before);
-  assert.equal(data.products.length, 16);
+  assert.equal(data.products.length, 420);
   assert.equal(data.categories.length, 4);
   assert.equal(data.admins, 0);
   assert.equal(data.users, 0);
@@ -44,13 +44,13 @@ try {
   assert.equal(sql(snapshotSql), before, 'Primera repetición del seed cambia datos/UUIDs');
   sql(seed);
   assert.equal(sql(snapshotSql), before, 'Segunda repetición del seed cambia datos/UUIDs');
-  globalThis.console.log('PASS: seed repetido dos veces; 16 productos, 4 categorías, datos y UUIDs idénticos; 0 usuarios/admins.');
+  globalThis.console.log('PASS: seed repetido dos veces; 420 productos, 4 categorías, datos y UUIDs idénticos; 0 usuarios/admins.');
   const request = (path, method = 'GET', body) => globalThis.fetch(new URL(`/rest/v1/${path}`, base), {
     method, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined, signal: globalThis.AbortSignal.timeout(10000), redirect: 'error',
   });
   let checks = 0;
-  for (const [table, count] of [['products', 16], ['categories', 4]]) {
+  for (const [table, count] of [['products', 420], ['categories', 4]]) {
     const response = await request(`${table}?select=*`);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).length, count);

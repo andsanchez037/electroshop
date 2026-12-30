@@ -1,6 +1,6 @@
 # ESTADO.md — bitácora de ejecución y revisión
 
-**Última actualización:** 2026-11-30
+**Última actualización:** 2026-12-29
 
 **Estado general:** CP-007 está publicado en `d51227e`. CP-008 a CP-011 completaron la implementación local para revisión. [Continuidad comercial](CP011_COMMERCIAL_CHECKPOINT.md) · [Historial CP-007](CP007_CHECKPOINT.md)
 
@@ -346,4 +346,52 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - Solicitud directa del titular. El checkout por WhatsApp registra el pedido y avisa por Telegram. Queda apagado hasta configurar el servidor. [Activación](PEDIDOS_TELEGRAM_SETUP.md)
 - Rutas: `supabase/migrations/20261229000100_chat_orders.sql`, `supabase/tests/database/chat_orders.test.sql`, `web/netlify/functions/chat-order.ts`, `web/netlify/lib/chat-order.ts`, `web/src/data/chat-order.ts`, `web/src/components/cart/WhatsappCheckout.tsx`, `web/src/data/policy-drafts.ts` y `web/src/pages/acerca.astro`.
 - Pasaron `npm run check`, `lint`, `test` (196) y `build`, y el recorrido en Chromium con axe a 360 y 1440 px en claro y oscuro, con y sin registro. Las 18 migraciones y todas las suites pgTAP pasaron en PostgreSQL 16 con un esquema Auth sustituto, porque no había Docker. Telegram y la Function se probaron con respuestas simuladas.
+- 2026-12-30: se combinó con la ampliación del catálogo. `check`, `lint`, `test` (212), `seed:check` y `build` PASS; 18 migraciones, seed de 420 productos y las 12 suites pgTAP PASS en el mismo entorno. Se corrigió en `catalog_rls.test.sql` un conteo que seguía en 18 (ahora 422).
 - BLOCKED_EXTERNAL: migración remota, bot, variables de Netlify, mensaje real y aprobación del aviso de privacidad y del plazo de conservación.
+
+### 2026-12-29 — Correcciones del catálogo autorizadas por el usuario / PASS_LOCAL
+
+- **Rama:** `claude/quirky-ramanujan-2wgd0r`. Alcance: los ocho puntos de la revisión de `/catalogo`. No inicia otro checkpoint ni cambia colores o tipografías.
+- **Búsqueda:** cada palabra se busca por separado en nombre, SKU, categoría y descripción. El buscador del encabezado filtra en vivo en `/catalogo` y sustituye al campo duplicado del panel; sin JavaScript conserva su envío normal.
+- **Filtros:** búsqueda, categoría, disponibilidad y orden se guardan en la URL (`q`, `categoria`, `disponibles`, `orden`) y se recuperan al volver. Los aplicados aparecen como etiquetas removibles.
+- **Carga y móvil:** tarjetas de espera y filtros cerrados de inicio. En las mediciones locales con Chromium, el CLS pasó de 0.47/0.30/0.19 (móvil/tablet/escritorio) a 0.02 o menos. "Filtros" y "Ordenar" comparten fila en móvil.
+- **Tarjetas:** botón "Agotado" sin existencias, textos secundarios de 13 px y aviso de referencia único en el encabezado del catálogo, que también identifica las ilustraciones.
+- **Ilustraciones:** 16 dibujos SVG propios, uno por ficha de referencia. No son fotografías ni documentan especificaciones.
+- **Rutas:** `web/src/components/{Catalog,ProductArt,ProductCard,ProductImage}.tsx`, `web/src/components/cart/CartControls.tsx`, `web/src/data/catalog.ts`, `web/src/pages/catalogo.astro`, `web/src/styles/global.css`, pruebas y smokes.
+- **Comandos:** check, lint, 187 Vitest y build PASS. Axe sin infracciones en claro y oscuro.
+- **Smoke:** `npm run smoke` no se ejecutó tal cual porque el entorno no tiene Edge. Una copia temporal con Chromium pasó completa tras añadir una espera de 150 ms antes de comprobar el foco al cerrar el carrito (`shopping-smoke.mjs:71`). Sin esa espera falla también en la versión anterior a estos cambios. `admin-local-smoke.mjs` solo actualizó un selector y no se ejecutó: requiere Supabase local.
+- **Pendiente:** repetir el smoke en Edge, prueba con lector de pantalla y fotografías reales autorizadas. A 320 px el logotipo se encima con el selector de tema; es previo y queda fuera de este alcance.
+
+### 2026-12-29 — Ampliación del catálogo autorizada por el usuario / PASS_LOCAL
+
+- **Alcance:** 64 productos de referencia nuevos (80 en total; los 16 originales no cambian), 17 tipos de producto y funciones de catálogo y carrito. Rama `claude/quirky-ramanujan-2wgd0r`.
+- **Fuente:** la red del entorno bloquea `dipmecatronica.com`, así que no se extrajo nada del sitio. Se usó el análisis de `docs/grill_original.md` y la lista de categorías que muestra un buscador público. Textos, precios, existencias e ilustraciones son propios y de referencia, conforme a `PROJECT.md`.
+- **Funciones:** filtros por tipo y rango de precio, favoritos guardados en el navegador (`electroshop-favorites`), vista de lista, unidades visibles cuando quedan cinco o menos, relacionados por tipo, y lista del carrito para copiar o descargar en CSV con el aviso de que no es una cotización.
+- **Datos:** el tipo se resuelve por SKU en `web/src/data/catalog-extra.ts`; no hay migración. `supabase/seed.sql` se regeneró y **no se aplicó** a ninguna base. Con `PUBLIC_CATALOG_MODE=supabase`, los productos nuevos aparecen solo después de aplicar el seed.
+- **Comandos:** check, lint, 193 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms descrita en la entrada anterior. Axe sin infracciones en catálogo, ficha y carrito.
+- **No ejecutado:** pgTAP, migraciones y smoke administrativo; requieren Docker y Supabase locales. Solo se actualizaron sus conteos de 16 a 80.
+
+### 2026-12-29 — Segunda ampliación tras leer la tienda de referencia / PASS_LOCAL · BLOCKED_EXTERNAL para base de datos
+
+- **Lectura del sitio:** el usuario autorizó el acceso de red. `robots.txt` permite las páginas públicas y excluye `/erp/`, `/api/` y `/privado/`, que no se consultaron. Se leyeron la portada, el sitemap (1,527 direcciones de producto), la página de guías y una ficha, solo para identificar familias y funciones. No se copiaron textos, precios, imágenes, código ni su base de datos.
+- **Productos:** 340 fichas de referencia nuevas, 420 en total y 20 tipos. Siguen series normalizadas (E12, 74HC, 78xx) y modelos comunes, con SKU, textos, precios, existencias e ilustraciones propios. Rutas: `web/src/data/catalog-series.ts` y `web/src/components/product-drawings.tsx`.
+- **Funciones:** `/calculadoras` (resistencia para LED y código de colores), sugerencias en el buscador y vistos recientemente con botón para borrar. El historial guarda hasta nueve SKU en `electroshop-recent`, solo en el navegador; `shopping-smoke.mjs` ahora verifica que contenga únicamente SKU.
+- **Corrección:** a 320 px el selector de tema ya no tapa el logotipo.
+- **Fuera de alcance:** cuentas de cliente, facturas, promociones y más vendidos requieren backend, datos reales o decisiones comerciales. El pedido por WhatsApp ya llegó desde `main`.
+- **Comandos:** check, lint, 196 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Axe sin infracciones en las vistas nuevas.
+- **No ejecutado:** pgTAP, migraciones y smoke administrativo; requieren Docker y Supabase locales. Sus conteos pasaron a 420. El seed regenerado **no se aplicó** a ninguna base.
+
+### 2026-12-29 — Caché breve del catálogo y orden en Supabase / PASS_LOCAL
+
+- **Caché:** `web/src/data/catalog-cache.ts` guarda el catálogo público hasta cinco minutos en `sessionStorage`, por pestaña. La usan portada, catálogo, ficha y sugerencias. Carrito y checkout consultan siempre; las existencias comerciales no se guardan. Recargar o salir del panel obliga a consultar de nuevo, y los datos guardados se validan igual que una respuesta.
+- **Orden:** en modo `supabase`, primero los productos propios y después las fichas de referencia en su orden editorial; antes era por SKU.
+- **Comandos:** check, lint, 198 Vitest y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Modo `supabase` comprobado en Chromium con respuestas simuladas, sin tocar la base remota.
+- **No ejecutado:** smoke administrativo y pruebas de base de datos; requieren Docker y Supabase locales. `admin-local-smoke.mjs` ahora recarga antes de contar.
+
+### 2026-12-29 — Carga del catálogo preparada, sin aplicar / PASS_LOCAL · pendiente del operador
+
+- **Estado remoto:** lectura pública del catálogo publicado: 16 productos de referencia. Solo difieren del repositorio en sus descripciones.
+- **Archivos:** `supabase/cargar_catalogo.sql` y `supabase/revertir_catalogo.sql`, generados por `web/scripts/generate-seed.mjs` y verificados con `seed:check`. A diferencia de `seed.sql`, la carga no sobrescribe productos.
+- **Ensayo:** PostgreSQL 16 desechable, con las 17 migraciones y un esquema `auth` mínimo. De 16 a 420 productos, repetible, los 16 originales intactos y visibles para `anon`. La reversión conserva las filas editadas. Tarda menos de un segundo.
+- **Orden recomendado:** publicar primero el PR y después cargar, porque la versión publicada no tiene los filtros ni las ilustraciones nuevas.
+- **No ejecutado:** SQL remoto y pgTAP (no disponible aquí).

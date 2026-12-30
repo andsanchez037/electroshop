@@ -1,4 +1,4 @@
-import { loadProducts } from './catalog';
+import { loadCachedProducts, loadProducts } from './catalog';
 import { orderReferencePattern, paymentReturnPage, preferenceIdPattern, trackingPage } from './checkout-paths';
 import type { PolicySet } from './business';
 
@@ -53,8 +53,10 @@ export function checkoutSettings() {
   return probe;
 }
 
-export async function loadStoreProducts() {
-  const [products, settings] = await Promise.all([loadProducts(), checkoutSettings()]);
+/** Existencias comerciales siempre frescas; solo la ficha pública puede venir de la caché. */
+export const loadBrowseProducts = () => loadStoreProducts(loadCachedProducts);
+export async function loadStoreProducts(load = loadProducts) {
+  const [products, settings] = await Promise.all([load(), checkoutSettings()]);
   if (!settings.enabled) return products;
   const verified = products.filter((item) => item.catalogStatus === 'verified');
   const counters = new Map<string, number>();

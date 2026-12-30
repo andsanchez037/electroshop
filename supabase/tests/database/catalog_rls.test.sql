@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(53);
 
-select is((select count(*) from public.products where sku like 'ES-%'), 16::bigint, 'Seed: 16 productos CP-002');
+select is((select count(*) from public.products where sku like 'ES-%'), 420::bigint, 'Seed: 420 productos CP-002');
 select is((select count(*) from public.categories), 4::bigint, 'Seed: cuatro categorías');
 select ok((select bool_and(relrowsecurity) from pg_class where oid in (
   'public.products'::regclass, 'public.categories'::regclass, 'public.admin_users'::regclass
@@ -39,7 +39,7 @@ select throws_ok($$insert into public.admin_users(user_id) values ('33333333-333
 
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
-select is((select count(*) from public.products), 16::bigint, 'Anon solo ve productos activos de categorías activas');
+select is((select count(*) from public.products), 420::bigint, 'Anon solo ve productos activos de categorías activas');
 select is((select count(*) from public.categories), 4::bigint, 'Anon solo ve categorías activas');
 select throws_ok($$insert into public.products(sku,name,description,category_id,price_cents) values ('TEST-ANON','x','x','componentes',1)$$, '42501', null::text, 'Anon no inserta');
 select throws_ok($$update public.products set price_cents=0 where sku='ES-C001'$$, '42501', null::text, 'Anon no actualiza');
@@ -51,7 +51,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","user_metadata":{"role":"admin"}}', true);
 select ok(not electroshop_private.is_admin(), 'Metadata admin del cliente no concede permisos');
-select is((select count(*) from public.products), 16::bigint, 'Usuario normal no ve inactivos');
+select is((select count(*) from public.products), 420::bigint, 'Usuario normal no ve inactivos');
 select is((select count(*) from public.categories), 4::bigint, 'Usuario normal no ve categorías inactivas');
 select throws_ok($$insert into public.products(sku,name,description,category_id,price_cents) values ('TEST-USER','x','x','componentes',1)$$, '42501', null::text, 'RLS bloquea INSERT normal con grant existente');
 with changed as (update public.products set price_cents=0 where sku='ES-C001' returning sku)
@@ -72,7 +72,7 @@ select throws_ok($$insert into public.products(sku,name,description,category_id,
 
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}', true);
 select ok(electroshop_private.is_admin(), 'Admin verificado desde PostgreSQL');
-select is((select count(*) from public.products), 18::bigint, 'Admin lee también productos ocultos');
+select is((select count(*) from public.products), 422::bigint, 'Admin lee también productos ocultos');
 select is((select count(*) from public.categories), 5::bigint, 'Admin lee categorías ocultas');
 select lives_ok($$insert into public.products(sku,name,description,category_id,price_cents) values ('TEST-ADMIN','Producto demo','Fixture','componentes',123)$$, 'Admin inserta');
 with changed as (update public.products set price_cents=456, stock_demo=2, is_active=false where sku='TEST-ADMIN' returning sku)
