@@ -407,3 +407,11 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Cambio:** a petición del titular, en `/catalogo` el buscador pasa del encabezado al lado del título; en pantallas de menos de 700 px queda debajo. En las demás páginas sigue en el encabezado.
 - **Rutas:** `web/src/components/SiteSearch.astro`, `web/src/layouts/Layout.astro`, `web/src/pages/catalogo.astro` y `web/src/styles/global.css`.
 - **Comandos:** check, lint, 212 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Axe sin infracciones a 320, 375, 768 y 1327 px.
+
+### 2026-12-31 — Renovación visual negro y morado / PASS_LOCAL
+
+- **Cambio:** a petición del titular, superficies neutras (`#0e0f12` / `#15171c` en oscuro), morado reservado para CTA, foco, estado activo, contador e isotipo; rayo sin caja junto al nombre; titulares entre -0.02em y -0.035em y `tabular-nums` en cifras. La PCB conserva su dibujo y toma sus colores de variables `--pcb-*`; las ilustraciones de producto usan `--art-*`.
+- **Excepciones con hexadecimal:** `theme-color` en `Layout.astro` y `favicon.svg` no pueden leer variables CSS. `web/src/data/resistors.ts` conserva los colores normalizados de las bandas.
+- **Rutas:** `web/src/styles/{global,shopping,admin}.css`, `Layout.astro`, `index.astro`, `ProductArt.tsx`, `product-drawings.tsx`, `Calculators.tsx`, `catalog-series.ts` y `favicon.svg`.
+- **Comandos:** check, lint, 212 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Axe sin infracciones en inicio, catálogo, ficha, panel del carrito y calculadoras a 375, 768 y 1327 px en ambos temas.
+- **Pendiente:** la tabla de `/admin` se revisó con filas de prueba y los estilos reales, no con una sesión iniciada. `test:admin:local` no se ejecutó (requiere Supabase local).

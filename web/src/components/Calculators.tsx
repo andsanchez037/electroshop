@@ -10,7 +10,7 @@ const productFor = (ohms: number) => ohms === 220 ? 'ES-C001' : seriesProducts.f
 
 function Bands({ ohms }: { ohms: number }) {
   const bands = resistorBands(ohms);
-  return <figure className="resistor-figure"><svg viewBox="0 0 240 60" aria-hidden="true"><path d="M10 30h220" stroke="#8b918e" strokeWidth="5" /><rect x="60" y="8" width="120" height="44" rx="16" fill="#c9b48c" />
+  return <figure className="resistor-figure"><svg viewBox="0 0 240 60" aria-hidden="true"><path d="M10 30h220" stroke="var(--art-steel)" strokeWidth="5" /><rect x="60" y="8" width="120" height="44" rx="16" fill="var(--art-sand)" />
     {bands.map((band, n) => <rect key={n} x={[78, 98, 118, 152][n]} y="8" width="10" height="44" fill={band.hex} />)}</svg>
     <figcaption>{bands.map(band => band.name).join(', ')}</figcaption></figure>;
 }

@@ -33,7 +33,7 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
         const paint = () => {
           const dark = preference === 'dark' || (preference === 'system' && system.matches);
           document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121212' : '#f9f9f8');
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0e0f12' : '#f7f7f8');
         };
         paint();
         system.addEventListener('change', paint);
@@ -54,7 +54,7 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
     <meta name="description" content={description} />
     {!qualifies && <meta name="robots" content="noindex, nofollow" />}
     {(path.startsWith('/pedido') || path.startsWith('/checkout')) && <meta name="referrer" content="no-referrer" />}
-    <meta name="theme-color" content="#F9F9F8" />
+    <meta name="theme-color" content="#f7f7f8" />
     {canonical && <link rel="canonical" href={canonical} />}
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={fullTitle} />
@@ -75,7 +75,7 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
     <a href="#contenido" class="skip-link">Saltar al contenido</a>
     <header class="site-header">
       <div class:list={['container header-main', { 'without-search': searchInPage }]}>
-        <a href="/" class="wordmark" aria-label="Electro Shop · Inicio"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="4" fill="currentColor"/><path d="M18 5 9 18h7l-2 9 9-13h-7z" fill="white"/></svg><span>Electro<span class="brand-space"> Shop</span></span></a>
+        <a href="/" class="wordmark" aria-label="Electro Shop · Inicio"><svg width="19" height="28" viewBox="8 4 16 24" aria-hidden="true"><path d="M18 5 9 18h7l-2 9 9-13h-7z" fill="currentColor"/></svg><span>Electro Shop</span></a>
         {!searchInPage && <SiteSearch />}
         <div class="header-tools">
           <label class="sr-only" for="site-theme">Tema</label>

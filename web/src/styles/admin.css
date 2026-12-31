@@ -33,6 +33,7 @@
 .admin-products { width: 100%; table-layout: fixed; background: var(--surface); border: 1px solid var(--line); border-collapse: collapse; text-align: left; margin-top: .8rem; }
 .admin-products th, .admin-products td { padding: .75rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; vertical-align: middle; }
 .admin-products thead { background: var(--muted-surface); }
+.admin-products tbody tr:hover, .admin-table tbody tr:hover { background: var(--hover); }
 .admin-products thead th:first-child { width: 28%; }
 .admin-products thead th:last-child { width: 21%; }
 .admin-products tbody th h3 { font-size: 1rem; margin-bottom: .25rem; }
@@ -55,7 +56,7 @@
 }
 
 .commerce-nav { display: flex; flex-wrap: wrap; gap: .2rem .9rem; padding-block: .4rem; }
-.commerce-nav [aria-current] { text-underline-offset: .28rem; text-decoration: underline; color: var(--ink); }
+.commerce-nav [aria-current] { text-underline-offset: .28rem; text-decoration: underline; color: var(--accent); }
 .commerce-workspace { min-width: 0; margin-block: 1.35rem; }
 .commerce-workspace h2 { font-size: 1.65rem; }
 .commerce-workspace h3 { margin-block: .9rem .45rem; font-size: 1.15rem; overflow-wrap: anywhere; }
