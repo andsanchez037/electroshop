@@ -1,12 +1,17 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import SiteSearch from '../components/SiteSearch.astro';
 import Catalog from '../components/Catalog';
 import { catalogProductPath, indexableProducts, site } from '../data/site-seo';
 const verified = await indexableProducts();
 ---
-<Layout title="Catálogo" description="Encuentra componentes, placas, herramientas y soluciones de energía. Busca por nombre o SKU y filtra por disponibilidad." indexable={site.index && verified.length > 0}>
+<Layout title="Catálogo" description="Encuentra componentes, placas, herramientas y soluciones de energía. Busca por nombre o SKU y filtra por disponibilidad." indexable={site.index && verified.length > 0} searchInPage>
   <div class="container section">
-    <h1 class="page-title">Catálogo</h1><p class="page-intro">Precios, existencias e ilustraciones de referencia.</p>
+    <div class="catalog-heading">
+      <h1 class="page-title">Catálogo</h1>
+      <SiteSearch />
+      <p class="page-intro">Precios, existencias e ilustraciones de referencia.</p>
+    </div>
     <noscript><p class="notice">Activa JavaScript para consultar el catálogo y aplicar filtros.</p></noscript>
     <Catalog client:load />
     {verified.length > 0 && <nav aria-label="Fichas verificadas" class="home-section policy-links">
