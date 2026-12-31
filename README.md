@@ -8,6 +8,8 @@ Para probar CP-007, inicia el sitio en modo `demo` desde `web/`. Abre Inicio, el
 
 CP-008 agrega ficha comercial, temas claro/oscuro/sistema y administración de fotografías en la rama local. Para el catálogo Supabase, usa un stack desechable con la migración CP-008 aplicada. Para probar la Function sin Cloudinary, ejecuta las pruebas de medios con transporte simulado. [Handoff y comandos](docs/CP008_HANDOFF.md) · [Configuración externa](docs/CP008_EXTERNAL_SETUP.md)
 
+Los colores salen de tokens en `web/src/styles/global.css`: interfaz (`--accent`, `--surface`, `--hover`…), placa de la portada (`--pcb-*`) e ilustraciones (`--art-*`), con valores para claro y oscuro. No escribas hexadecimales en componentes. Para probarlos, cambia el tema en el encabezado y revisa inicio, catálogo, ficha y carrito.
+
 CP-009 incorpora pedidos privados, reserva transaccional e inventario verificable con Functions locales. El checkout conserva la simulación por defecto. [Arquitectura y pruebas](docs/CP009_HANDOFF.md)
 
 CP-010 agrega checkout invitado, pago alojado y seguimiento privado mediante enlace. La simulación se conserva sin habilitación comercial del servidor. Desde `web/`, ejecuta `node scripts/test-checkout-browser.mjs` para probar el flujo con Supabase local y un proveedor simulado. [Entrega](docs/CP010_HANDOFF.md) · [Configuración de Mercado Pago](docs/CP010_MERCADOPAGO_SETUP.md)

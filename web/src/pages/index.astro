@@ -14,30 +14,30 @@ const categoryCopy = {
   <section class="container hero" aria-labelledby="home-title">
     <div class="hero-copy">
       <p class="eyebrow">Componentes y herramientas</p>
-      <h1 id="home-title">Electrónica<br />para construir<span>.</span></h1>
+      <h1 id="home-title">Electrónica<br />para construir.</h1>
       <p>Encuentra componentes, placas de desarrollo, herramientas y soluciones de energía para tu mesa de trabajo.</p>
       <a class="button" href="/catalogo">Explorar catálogo</a>
     </div>
     <figure class="hero-figure">
       <div class="hero-graphic" aria-hidden="true">
         <svg viewBox="0 0 700 410" fill="none">
-          <defs><pattern id="workbench-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" stroke="#d5d7d3" stroke-width="1"/></pattern></defs>
+          <defs><pattern id="workbench-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" stroke="var(--pcb-grid)" stroke-width="1"/></pattern></defs>
           <path fill="url(#workbench-grid)" d="M0 0h700v410H0z"/>
-          <path d="M36 55h42m-21-21v42m565 279h42m-21-21v42" stroke="#8e948e" stroke-width="1.5"/>
+          <path d="M36 55h42m-21-21v42m565 279h42m-21-21v42" stroke="var(--pcb-mark)" stroke-width="1.5"/>
           <g transform="translate(107 39) rotate(-12 242 166)">
-            <rect x="12" y="16" width="460" height="310" rx="17" fill="#b7bab3"/>
-            <rect x="4" y="4" width="460" height="310" rx="17" fill="#343b37" stroke="#1b211e" stroke-width="3"/>
-            <path d="M51 90h78l42 42h23m-143 45h68l52-33m-120 106h154l49-48h101m-44-80h42l64-62m-114 100h89l44 36m-274 79 51-51v-27m131 13 39 47h24M137 55l35 35h30" stroke="#9aaf9b" stroke-width="2"/>
-            <path d="M67 36h328M67 281h328" stroke="#151b18" stroke-width="21" stroke-linecap="round"/>
-            <path d="M68 36h326M68 281h326" stroke="#c7b17a" stroke-width="6" stroke-dasharray="5 9"/>
-            <rect x="180" y="103" width="116" height="107" rx="5" fill="#171b1a" stroke="#c8c9c2" stroke-width="2"/>
-            <path d="M195 97v-12m18 12V85m18 12V85m18 12V85m18 12V85m18 12V85m-90 133v12m18-12v12m18-12v12m18-12v12m18-12v12m18-12v12" stroke="#ddd4b6" stroke-width="4"/>
-            <rect x="-9" y="123" width="61" height="59" rx="5" fill="#d8d9d2" stroke="#1c2220" stroke-width="3"/>
-            <rect x="-9" y="133" width="27" height="39" rx="3" fill="#7b827b"/>
-            <rect x="349" y="109" width="57" height="32" rx="3" fill="#c2c7be" stroke="#202722" stroke-width="3"/>
-            <rect x="343" y="182" width="35" height="23" rx="3" fill="#1c201e" stroke="#9aa69c"/>
-            <circle cx="31" cy="29" r="8" fill="#e6e7df"/><circle cx="437" cy="29" r="8" fill="#e6e7df"/><circle cx="31" cy="289" r="8" fill="#e6e7df"/><circle cx="437" cy="289" r="8" fill="#e6e7df"/>
-            <path d="M204 160h68m-68 17h39" stroke="#8f9a90" stroke-width="2"/>
+            <rect x="12" y="16" width="460" height="310" rx="17" fill="var(--pcb-shadow)"/>
+            <rect x="4" y="4" width="460" height="310" rx="17" fill="var(--pcb-board)" stroke="var(--pcb-edge)" stroke-width="3"/>
+            <path d="M51 90h78l42 42h23m-143 45h68l52-33m-120 106h154l49-48h101m-44-80h42l64-62m-114 100h89l44 36m-274 79 51-51v-27m131 13 39 47h24M137 55l35 35h30" stroke="var(--pcb-trace)" stroke-width="2"/>
+            <path d="M67 36h328M67 281h328" stroke="var(--pcb-header)" stroke-width="21" stroke-linecap="round"/>
+            <path d="M68 36h326M68 281h326" stroke="var(--pcb-gold)" stroke-width="6" stroke-dasharray="5 9"/>
+            <rect x="180" y="103" width="116" height="107" rx="5" fill="var(--pcb-chip)" stroke="var(--pcb-chip-edge)" stroke-width="2"/>
+            <path d="M195 97v-12m18 12V85m18 12V85m18 12V85m18 12V85m18 12V85m-90 133v12m18-12v12m18-12v12m18-12v12m18-12v12m18-12v12" stroke="var(--pcb-pin)" stroke-width="4"/>
+            <rect x="-9" y="123" width="61" height="59" rx="5" fill="var(--pcb-metal)" stroke="var(--pcb-edge)" stroke-width="3"/>
+            <rect x="-9" y="133" width="27" height="39" rx="3" fill="var(--pcb-metal-dark)"/>
+            <rect x="349" y="109" width="57" height="32" rx="3" fill="var(--pcb-metal)" stroke="var(--pcb-edge)" stroke-width="3"/>
+            <rect x="343" y="182" width="35" height="23" rx="3" fill="var(--pcb-chip)" stroke="var(--pcb-trace)"/>
+            <circle cx="31" cy="29" r="8" fill="var(--pcb-hole)"/><circle cx="437" cy="29" r="8" fill="var(--pcb-hole)"/><circle cx="31" cy="289" r="8" fill="var(--pcb-hole)"/><circle cx="437" cy="289" r="8" fill="var(--pcb-hole)"/>
+            <path d="M204 160h68m-68 17h39" stroke="var(--pcb-trace)" stroke-width="2"/>
           </g>
         </svg>
       </div>
