@@ -1,0 +1,9 @@
+---
+// Un solo buscador por página: en el encabezado o, en /catalogo, junto al título.
+---
+<form action="/catalogo" role="search" class="header-search">
+  <label for="site-search" class="sr-only">Buscar por nombre o SKU</label>
+  <input id="site-search" type="search" name="q" placeholder="Buscar productos o SKU" list="search-suggestions" autocomplete="off" />
+  <datalist id="search-suggestions"></datalist>
+  <button type="submit" aria-label="Buscar en el catálogo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+</form>

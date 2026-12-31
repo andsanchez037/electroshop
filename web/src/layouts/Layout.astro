@@ -1,12 +1,13 @@
 ---
 import '../styles/global.css';
 import '../styles/shopping.css';
+import SiteSearch from '../components/SiteSearch.astro';
 import CartDrawer from '../components/cart/CartDrawer';
 import { categories } from '../data/catalog';
 import { policyKeys, policyNames, policyRoute } from '../data/business';
 import { jsonLd, publicIndexPath, site, siteUrl } from '../data/site-seo';
-interface Props { title: string; description: string; indexable?: boolean; socialImage?: string; schema?: object[]; socialType?: string }
-const { title, description, indexable = true, socialImage, schema = [], socialType = 'website' } = Astro.props;
+interface Props { title: string; description: string; indexable?: boolean; socialImage?: string; schema?: object[]; socialType?: string; searchInPage?: boolean }
+const { title, description, indexable = true, socialImage, schema = [], socialType = 'website', searchInPage = false } = Astro.props;
 const path = Astro.url.pathname;
 const qualifies = site.index && indexable && publicIndexPath(path);
 const canonical = publicIndexPath(path) ? siteUrl(path) : undefined;
@@ -73,14 +74,9 @@ const isCurrent = (route: string) => (route === '/' ? path === '/' : path.starts
   <body>
     <a href="#contenido" class="skip-link">Saltar al contenido</a>
     <header class="site-header">
-      <div class="container header-main">
+      <div class:list={['container header-main', { 'without-search': searchInPage }]}>
         <a href="/" class="wordmark" aria-label="Electro Shop · Inicio"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="4" fill="currentColor"/><path d="M18 5 9 18h7l-2 9 9-13h-7z" fill="white"/></svg><span>Electro<span class="brand-space"> Shop</span></span></a>
-        <form action="/catalogo" role="search" class="header-search">
-          <label for="site-search" class="sr-only">Buscar por nombre o SKU</label>
-          <input id="site-search" type="search" name="q" placeholder="Buscar productos o SKU" list="search-suggestions" autocomplete="off" />
-          <datalist id="search-suggestions"></datalist>
-          <button type="submit" aria-label="Buscar en el catálogo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
-        </form>
+        {!searchInPage && <SiteSearch />}
         <div class="header-tools">
           <label class="sr-only" for="site-theme">Tema</label>
           <select id="site-theme" class="theme-selector" aria-label="Tema">

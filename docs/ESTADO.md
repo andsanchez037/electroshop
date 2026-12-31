@@ -401,3 +401,9 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Ensayo:** PostgreSQL 16 desechable, con las 17 migraciones y un esquema `auth` mínimo. De 16 a 420 productos, repetible, los 16 originales intactos y visibles para `anon`. La reversión conserva las filas editadas. Tarda menos de un segundo.
 - **Orden recomendado:** publicar primero el PR y después cargar, porque la versión publicada no tiene los filtros ni las ilustraciones nuevas.
 - **No ejecutado:** SQL remoto y pgTAP (no disponible aquí).
+
+### 2026-12-31 — Buscador junto al título del catálogo / PASS_LOCAL
+
+- **Cambio:** a petición del titular, en `/catalogo` el buscador pasa del encabezado al lado del título; en pantallas de menos de 700 px queda debajo. En las demás páginas sigue en el encabezado.
+- **Rutas:** `web/src/components/SiteSearch.astro`, `web/src/layouts/Layout.astro`, `web/src/pages/catalogo.astro` y `web/src/styles/global.css`.
+- **Comandos:** check, lint, 212 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Axe sin infracciones a 320, 375, 768 y 1327 px.
