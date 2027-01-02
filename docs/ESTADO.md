@@ -415,3 +415,10 @@ Todos los comandos npm desde `web/`, con `npm.cmd` por la política PowerShell d
 - **Rutas:** `web/src/styles/{global,shopping,admin}.css`, `Layout.astro`, `index.astro`, `ProductArt.tsx`, `product-drawings.tsx`, `Calculators.tsx`, `catalog-series.ts` y `favicon.svg`.
 - **Comandos:** check, lint, 212 Vitest, seed:check y build PASS. Smoke completo PASS en copia temporal con Chromium y la espera de 150 ms ya descrita. Axe sin infracciones en inicio, catálogo, ficha, panel del carrito y calculadoras a 375, 768 y 1327 px en ambos temas.
 - **Pendiente:** la tabla de `/admin` se revisó con filas de prueba y los estilos reales, no con una sesión iniciada. `test:admin:local` no se ejecutó (requiere Supabase local).
+
+### 2027-01-02 — Publicación de políticas desde el repositorio / PASS_LOCAL · BLOCKED_EXTERNAL para aprobarlas
+
+- **Cambio:** los siete textos no cabían en las variables de Netlify. Ahora `BUSINESS_PROFILE_JSON` lleva solo los datos del titular y la versión aprobada; los textos se leen del repositorio. Se agregó el horario de atención opcional y se retiraron las frases que remitían a "la versión aprobada". Siguen mostrándose como borrador.
+- **Rutas:** `web/src/data/business.ts`, `web/src/data/policy-drafts.ts`, `web/src/pages/[politica].astro`, `web/src/launch.test.ts` y `docs/POLITICAS_REVISION.md`.
+- **Comandos:** check, lint, 213 Vitest y build PASS, más un build con datos sintéticos que publicó las siete páginas sin la leyenda de borrador.
+- **Pendiente:** datos y aprobación del titular, y revisión legal de los textos.

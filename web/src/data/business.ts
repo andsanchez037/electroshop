@@ -1,3 +1,5 @@
+import { drafts, policyTextVersion } from './policy-drafts.ts';
+
 export const policyNames = {
   privacidad: 'Aviso de privacidad', terminos: 'Términos y condiciones', envios: 'Envíos y entregas',
   devoluciones: 'Cambios y devoluciones', cancelaciones: 'Cancelaciones y reembolsos', garantias: 'Garantías', contacto: 'Contacto y atención al cliente',
@@ -6,7 +8,7 @@ export type PolicyName = keyof typeof policyNames;
 export const policyKeys = Object.keys(policyNames) as PolicyName[];
 export const policyRoute = (key: PolicyName) => '/' + key + '/';
 export interface PolicyDocument { version: string; sections: { heading: string; paragraphs: string[] }[] }
-export interface BusinessProfile { legalName: string; address: string; rfc: string; supportEmail: string; supportPhone: string; privacyEmail: string;
+export interface BusinessProfile { legalName: string; address: string; rfc: string; supportEmail: string; supportPhone: string; supportHours?: string; privacyEmail: string;
   policies: Record<PolicyName, PolicyDocument> }
 export interface PolicySet { versions: Record<PolicyName, string>; fixture: boolean; publishedDigests?: Record<PolicyName, string> }
 
@@ -15,7 +17,8 @@ export async function publishedPolicyDigests(documents: BusinessProfile['policie
     const document = documents[name];
     const identity = business && (name === 'privacidad' || name === 'contacto' || name === 'terminos')
       ? { legalName: business.legalName, rfc: business.rfc, address: business.address,
-        ...(name === 'privacidad' ? { privacyEmail: business.privacyEmail } : { supportEmail: business.supportEmail, supportPhone: business.supportPhone }) }
+        ...(name === 'privacidad' ? { privacyEmail: business.privacyEmail } : { supportEmail: business.supportEmail, supportPhone: business.supportPhone,
+          ...(business.supportHours ? { supportHours: business.supportHours } : {}) }) }
       : undefined;
     const content = { name, title: policyNames[name], version: document.version,
       sections: document.sections.map(({ heading, paragraphs }) => ({ heading, paragraphs })), identity };
@@ -47,8 +50,11 @@ export function businessProfile(env: BusinessEnv): BusinessProfile | undefined {
     if (!object(entry) || !text(entry.legalName, 3, 150) || !text(entry.address, 10, 400) || !text(entry.rfc, 12, 13)
       || !/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(entry.rfc)
       || !text(entry.supportEmail, 6, 254) || !mail.test(entry.supportEmail) || !text(entry.privacyEmail, 6, 254) || !mail.test(entry.privacyEmail)
-      || !text(entry.supportPhone, 10, 18) || !/^\+?\d{10,15}$/.test(entry.supportPhone) || !object(entry.policies)) return;
-    const documents = entry.policies;
+      || !text(entry.supportPhone, 10, 18) || !/^\+?\d{10,15}$/.test(entry.supportPhone)
+      || (entry.supportHours !== undefined && !text(entry.supportHours, 5, 150))) return;
+    // Los textos completos exceden el límite de variables de las Functions: se usan los del repositorio si el titular aprobó esa versión.
+    const documents = entry.policies === undefined && entry.policyVersion === policyTextVersion ? drafts : entry.policies;
+    if (!object(documents)) return;
     if (!policyKeys.every(key => {
       const page = documents[key];
       return object(page) && typeof page.version === 'string' && version.test(page.version) && Array.isArray(page.sections)
@@ -57,7 +63,7 @@ export function businessProfile(env: BusinessEnv): BusinessProfile | undefined {
           && section.paragraphs.length <= 20 && section.paragraphs.every(paragraph => text(paragraph, 10, 6000)));
     })) return;
     return { legalName: entry.legalName, address: entry.address, rfc: entry.rfc, supportEmail: entry.supportEmail,
-      supportPhone: entry.supportPhone, privacyEmail: entry.privacyEmail, policies: documents as unknown as BusinessProfile['policies'] };
+      supportPhone: entry.supportPhone, ...(entry.supportHours ? { supportHours: entry.supportHours } : {}), privacyEmail: entry.privacyEmail, policies: documents as unknown as BusinessProfile['policies'] };
   } catch { return; }
 }
 

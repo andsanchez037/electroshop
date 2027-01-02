@@ -1,12 +1,15 @@
 import type { PolicyDocument, PolicyName } from './business';
 
-// Borradores para revisión del titular. Fuentes, decisiones por aprobar y datos faltantes: docs/POLITICAS_REVISION.md
+/** Versión que el titular aprueba en BUSINESS_PROFILE_JSON.policyVersion. Cambiarla con cada cambio de texto: sin aprobación nueva vuelve la leyenda de borrador. */
+export const policyTextVersion = '2027-01-02';
+// Textos para revisión del titular. Fuentes, decisiones por aprobar y datos faltantes: docs/POLITICAS_REVISION.md
+// Las marcas PURE evitan que estos textos entren al JavaScript del checkout, que comparte módulo con business.ts.
 const page = (...sections: [heading: string, ...paragraphs: string[]][]): PolicyDocument =>
-  ({ version: 'borrador-3', sections: sections.map(([heading, ...paragraphs]) => ({ heading, paragraphs })) });
+  ({ version: policyTextVersion, sections: sections.map(([heading, ...paragraphs]) => ({ heading, paragraphs })) });
 export const drafts: Record<PolicyName, PolicyDocument> = {
-  privacidad: page(
+  privacidad: /* @__PURE__ */ page(
     ['Quién es responsable de tus datos',
-      'El titular de Electro Shop, con operación en Mazatlán, Sinaloa, México, es responsable del uso y la protección de tus datos personales. Su nombre, su domicilio y el correo de privacidad se publican en la versión aprobada de este aviso.'],
+      'El titular de Electro Shop, con operación en Mazatlán, Sinaloa, México, es responsable del uso y la protección de tus datos personales. Su nombre, su domicilio y el correo de privacidad se indican en este aviso.'],
     ['Qué datos tratamos',
       'Para atender tu pedido usamos tu nombre, tu número de WhatsApp, los productos y cantidades que elegiste, el folio y la forma de entrega. Si pides envío, también tu código postal, ciudad y domicilio de entrega.',
       'Si nos pagas por transferencia, tratamos los datos que aparezcan en el comprobante. Si pides factura, tratamos tus datos fiscales: RFC, nombre o razón social, régimen, código postal fiscal, uso del CFDI y correo.',
@@ -35,7 +38,7 @@ export const drafts: Record<PolicyName, PolicyDocument> = {
       'Si eres menor de edad, haz tu pedido con autorización y acompañamiento de tu madre, padre o tutor.'],
     ['Cambios a este aviso',
       'Publicaremos en esta página cualquier cambio, junto con su versión. Si el cambio incluye finalidades que requieran tu consentimiento, te lo pediremos antes de usar tus datos.']),
-  terminos: page(
+  terminos: /* @__PURE__ */ page(
     ['Alcance',
       'Estos términos aplican a los pedidos que haces a Electro Shop desde este sitio y que se confirman por WhatsApp. Vendemos componentes electrónicos, placas de desarrollo, herramientas y accesorios de energía en México.',
       'Nada en estos términos limita los derechos que te da la Ley Federal de Protección al Consumidor.'],
@@ -59,7 +62,7 @@ export const drafts: Record<PolicyName, PolicyDocument> = {
     ['Aclaraciones y autoridad competente',
       'Escríbenos primero para buscar una solución. También puedes acudir a la Procuraduría Federal del Consumidor (Profeco) en cualquier momento: Teléfono del Consumidor 55 5568 8722 y 800 468 8722.',
       'Estos términos se rigen por las leyes mexicanas. A cada compra se le aplica la versión publicada cuando la aceptaste.']),
-  envios: page(
+  envios: /* @__PURE__ */ page(
     ['Formas de entrega',
       'Al preparar tu pedido eliges envío a domicilio o recolección. La recolección es en Mazatlán; el lugar y la hora se acuerdan por WhatsApp.'],
     ['Costo y paquetería',
@@ -76,7 +79,7 @@ export const drafts: Record<PolicyName, PolicyDocument> = {
       'Acordamos un lugar público y un horario de día. Revisa los productos y las cantidades antes de retirarte. Te enviaremos por el chat la confirmación de entrega con tu folio.'],
     ['Productos con restricciones',
       'Algunas paqueterías no aceptan baterías de litio, aerosoles o sustancias químicas. Si tu pedido incluye un producto que no se pueda enviar, te lo diremos antes de cobrarte y te ofreceremos recolección u otra alternativa.']),
-  devoluciones: page(
+  devoluciones: /* @__PURE__ */ page(
     ['Si cambias de opinión',
       'Tienes 5 días hábiles, contados desde que recibes tu pedido, para cancelar la compra sin dar explicaciones. Avísanos por WhatsApp o por los medios de la página de contacto dentro de ese plazo.',
       'En este caso el envío de regreso corre por tu cuenta. Devuelve el producto completo, con sus accesorios, y protégelo bien; de ser posible, en su empaque original. Haber abierto el empaque para revisar el producto no te quita este derecho.'],
@@ -87,7 +90,7 @@ export const drafts: Record<PolicyName, PolicyDocument> = {
       'Escríbenos con tu folio, el producto, el motivo y, si se nota el problema, una foto. Te diremos cómo entregarlo o enviarlo. Espera nuestras instrucciones antes de mandar el paquete para que podamos identificarlo.'],
     ['Cómo revisamos el producto',
       'Revisamos el producto cuando lo recibimos y te explicamos el resultado por escrito. Un componente soldado, usado o conectado puede tener daños ajenos a su fabricación. Evaluamos cada caso: haberlo usado o soldado no descarta por sí solo un defecto.']),
-  cancelaciones: page(
+  cancelaciones: /* @__PURE__ */ page(
     ['Antes de pagar',
       'Puedes cancelar tu pedido sin costo con un mensaje de WhatsApp. Si no recibimos tu aceptación o tu pago, no hay compra y los productos pueden venderse a otra persona.'],
     ['Después de pagar y antes del envío',
@@ -98,7 +101,7 @@ export const drafts: Record<PolicyName, PolicyDocument> = {
     ['Cómo y cuándo recibes tu dinero',
       'Hacemos el reembolso en un máximo de 10 días hábiles. El plazo corre desde que confirmamos la cancelación o, si hay producto por devolver, desde que lo recibimos. Usamos el mismo medio de pago; si no es posible, acordamos otro contigo.',
       'Solo damos vales o saldo a favor si tú lo prefieres. Al terminar, te enviamos el comprobante del reembolso.']),
-  garantias: page(
+  garantias: /* @__PURE__ */ page(
     ['Cobertura',
       'Los productos tienen garantía de 90 días naturales desde la entrega contra defectos de fabricación o de funcionamiento. Si el fabricante o la ficha del producto ofrecen un plazo mayor, se respeta ese plazo.',
       'La garantía cubre la reparación, la reposición o la devolución de tu dinero, según corresponda por ley. No tiene costo para ti e incluye los gastos de envío necesarios para hacerla válida.'],
@@ -112,10 +115,10 @@ export const drafts: Record<PolicyName, PolicyDocument> = {
       'Consulta la hoja de datos antes de energizar. Guarda los componentes sensibles en su bolsa antiestática y descarga la electricidad estática de tu cuerpo antes de tocarlos. Usa una fuente con límite de corriente en las primeras pruebas y una resistencia adecuada con cada LED.'],
     ['Si no estás de acuerdo',
       'Puedes pedirnos una segunda revisión o acudir a Profeco: 55 5568 8722 y 800 468 8722. Esta garantía se suma a los derechos que te da la ley.']),
-  contacto: page(
+  contacto: /* @__PURE__ */ page(
     ['Pedidos y atención',
       'WhatsApp: 669 245 5483. Por este medio atendemos pedidos, envíos, cancelaciones, devoluciones y garantías. Ten a la mano tu folio, que empieza con ES.',
-      'El nombre del titular, el domicilio, el correo y el horario de atención se publican en la versión aprobada de esta página.'],
+      'El nombre del titular, el domicilio, el correo y el horario de atención se indican en esta página.'],
     ['Privacidad',
       'Las solicitudes sobre tus datos personales se reciben en el correo indicado en el aviso de privacidad.'],
     ['Quejas y aclaraciones',

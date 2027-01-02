@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { activePolicies, policyKeys, publishedPolicyDigests, publicSite, trustedOrigin } from './data/business';
+import { drafts, policyTextVersion } from './data/policy-drafts';
 import { configFrom, createCheckoutHandler } from '../netlify/lib/commerce';
 import { createPaymentHandler } from '../netlify/lib/checkout-pro';
 import { policyEvidence, policyRuntime } from '../netlify/lib/policy-evidence';
@@ -26,6 +27,25 @@ describe('launch safeguards', () => {
     expect(publicSite(external).index).toBe(true);
     expect(publicSite({ ...external, CONTEXT: 'deploy-preview' }).index).toBe(false);
     expect(publicSite({ ...external, BUSINESS_PROFILE_JSON: '{}' }).index).toBe(false);
+  });
+
+  it('publishes repository policies only for the exact version approved by the owner', async () => {
+    const owner = (fields: object) => ({ ...external, BUSINESS_PROFILE_JSON: JSON.stringify({ ...profile, policies: undefined, ...fields }) });
+    const approved = owner({ policyVersion: policyTextVersion, supportHours: 'Lunes a viernes, 10:00 a 18:00' });
+    expect(approved.BUSINESS_PROFILE_JSON.length).toBeLessThan(1000);
+    const business = publicSite(approved).business!;
+    expect(business.policies).toEqual(drafts);
+    expect(business.supportHours).toBe('Lunes a viernes, 10:00 a 18:00');
+    expect(activePolicies(approved, 'live', origin)?.versions.privacidad).toBe(policyTextVersion);
+    const digests = await publishedPolicyDigests(business.policies, business);
+    const moved = await publishedPolicyDigests(business.policies, { ...business, supportHours: 'Sábados, 10:00 a 14:00' });
+    expect(moved.contacto).not.toBe(digests.contacto);
+    expect(moved.privacidad).toBe(digests.privacidad);
+    expect(publicSite(owner({})).business).toBeUndefined();
+    expect(publicSite(owner({ policyVersion: 'otra' })).business).toBeUndefined();
+    expect(publicSite(owner({ policyVersion: policyTextVersion, supportHours: 1 })).business).toBeUndefined();
+    expect(publicSite({ ...approved, BUSINESS_POLICIES_APPROVED: 'false' }).business).toBeUndefined();
+    expect(JSON.stringify(drafts)).not.toMatch(/versión aprobada/);
   });
 
   it('keeps live checkout disabled when policy, context or business identity is missing', async () => {

@@ -1,6 +1,6 @@
 # Políticas y aviso de privacidad · revisión del titular
 
-**Estado:** `borrador-3`, sin aprobar. Textos en `web/src/data/policy-drafts.ts`. El sitio los muestra con la leyenda "Borrador pendiente de aprobación".
+**Estado:** versión `2027-01-02`, sin aprobar. Textos en `web/src/data/policy-drafts.ts`. El sitio los muestra con la leyenda "Borrador pendiente de aprobación".
 
 > No se cotejaron con el texto oficial. `www.diputados.gob.mx` y `dof.gob.mx` están bloqueados en el entorno donde se redactaron; la investigación usó extractos de búsqueda de copias de la ley, prensa y despachos. Esto no sustituye una asesoría legal.
 
@@ -35,8 +35,14 @@
 7. Política de WhatsApp Business: una copia consultada prohíbe compartir o pedir números completos de tarjeta, cuentas financieras e identificaciones. Revisar cómo compartir la cuenta para transferencias.
 
 ## Para publicar la versión aprobada
-- La aprobación usa `BUSINESS_POLICIES_APPROVED` y `BUSINESS_PROFILE_JSON`. Los siete textos completos exceden el límite aproximado de 4 KB de variables de las Functions, así que antes hay que leer los textos aprobados desde el repositorio y dejar en la variable solo los datos del titular.
-- En `contacto`, `privacidad` y `terminos`, retirar las frases que remiten a "la versión aprobada".
+- En Netlify, el titular define `BUSINESS_POLICIES_APPROVED=true` y `BUSINESS_PROFILE_JSON` solo con sus datos. Los textos se leen del repositorio porque exceden el límite aproximado de 4 KB de las variables:
+
+```json
+{"legalName":"NOMBRE COMPLETO","rfc":"RFC","address":"DOMICILIO COMPLETO","supportEmail":"CORREO","privacyEmail":"CORREO","supportPhone":"+526692455483","supportHours":"HORARIO","policyVersion":"2027-01-02"}
+```
+
+- `policyVersion` debe coincidir con `policyTextVersion` en `policy-drafts.ts`. Al cambiar un texto hay que cambiar esa versión; mientras el titular no apruebe la nueva, vuelve la leyenda de borrador.
+- `supportHours` es opcional. Nombre, RFC, domicilio, correo y teléfono quedan públicos en el sitio.
 - El aviso ya describe el registro en Supabase y los avisos por Telegram, que solo operan cuando el formulario pide teléfono. El borrado a los 12 meses es manual en WhatsApp, en Telegram y en la tabla `electroshop_private.chat_orders`.
 - Al activar cobro en línea, Skydropx o correos, actualizar los textos y su versión.
 
